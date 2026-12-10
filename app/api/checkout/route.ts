@@ -1,3 +1,4 @@
+import { saveCheckoutSnapshot } from "@/lib/checkout-snapshot";
 import { fulfillmentConnection } from "@/lib/printful-connection";
 import { stockTechnique } from "@/lib/lineup/catalog-techniques";
 import { siteOrigin } from "@/lib/site";
@@ -265,6 +266,19 @@ export async function POST(request: Request) {
   }
   const totalCents = subtotalCents + finalShippingCents + finalTaxCents;
 
+  let snapshotId: string;
+  try {
+    snapshotId = await saveCheckoutSnapshot(storeId, totalCents, {
+      items: validatedItems.map((i) => ({
+        productId: i.productId, variantKey: i.variantKey, quantity: i.quantity,
+        priceCents: i.priceCents, printfulSyncVariantId: i.printfulSyncVariantId,
+      })),
+      shippingAddress,
+    });
+  } catch {
+    return NextResponse.json({ error: "We couldn't prepare your order. Please try again. You have not been charged." }, { status: 503 });
+  }
+
   // Build PaymentIntent params
   const paymentIntentParams: Stripe.PaymentIntentCreateParams = {
     amount: totalCents,
@@ -278,16 +292,7 @@ export async function POST(request: Request) {
       store_name: store.name,
       storefront_url: `${siteOrigin}/${store.slug}`,
       customer_email: customerEmail,
-      items: JSON.stringify(
-        validatedItems.map((i) => ({
-          productId: i.productId,
-          variantKey: i.variantKey,
-          quantity: i.quantity,
-          priceCents: i.priceCents,
-          printfulSyncVariantId: i.printfulSyncVariantId,
-        })),
-      ),
-      shipping_address: JSON.stringify(shippingAddress),
+      checkout_snapshot_id: snapshotId,
       subtotal_cents: subtotalCents.toString(),
       shipping_cents: finalShippingCents.toString(),
       tax_cents: finalTaxCents.toString(),

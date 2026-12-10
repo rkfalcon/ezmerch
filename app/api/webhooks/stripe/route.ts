@@ -1,3 +1,4 @@
+import { loadCheckoutSnapshot } from "@/lib/checkout-snapshot";
 import {
   recordOwnerEarning,
   recordPayoutReadiness,
@@ -76,10 +77,9 @@ export async function POST(request: Request) {
 
       // Parse metadata from checkout
       const metadata = paymentIntent.metadata;
-      const items = JSON.parse(metadata.items || "[]");
-      const shippingAddress = JSON.parse(metadata.shipping_address || "{}");
 
       try {
+        const { items, shippingAddress } = await loadCheckoutSnapshot(paymentIntent);
         await createOrderFromPayment({
           storeId,
           printfulStoreId: metadata.printful_store_id || process.env.PRINTFUL_STORE_ID,
