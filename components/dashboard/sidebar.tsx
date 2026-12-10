@@ -24,6 +24,7 @@ interface UserWithRole {
 }
 
 const adminLinks = [
+  { href: "/dashboard/admin", label: "Overview" },
   { href: "/dashboard/admin/quality", label: "Artwork quality" },
   { href: "/dashboard/admin/emails", label: "Emails" },
   { href: "/dashboard/admin/earnings", label: "Owner earnings" },

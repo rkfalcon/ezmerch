@@ -24,13 +24,18 @@ const statusColors: Record<string, "default" | "secondary" | "outline" | "destru
   refunded: "secondary",
 };
 
-export default async function AdminOrdersPage() {
+export default async function AdminOrdersPage({searchParams}:{searchParams:Promise<{page?:string}>}) {
   await requireAdmin();
+  const query=await searchParams;
+  const requested=Number(query.page);
+  const page=Number.isFinite(requested)?Math.max(1,Math.floor(requested)):1;
+  const offset=(page-1)*50;
 
-  const { data: orders } = await createAdminClient()
+  const { data: orders, count, error } = await createAdminClient()
     .from("orders")
-    .select("*, stores(name, slug)")
-    .order("created_at", { ascending: false });
+    .select("*, stores(name, slug)",{count:"exact"})
+    .order("created_at", { ascending: false }).order("id",{ascending:false}).range(offset,offset+49);
+  if(error)throw new Error("Could not load orders");
 
   return (
     <div>
@@ -100,6 +105,7 @@ export default async function AdminOrdersPage() {
           </TableBody>
         </Table>
       </div>
+      <nav className="flex gap-4 mt-5" aria-label="Orders pages">{page>1&&<Link className="underline" href={`?page=${page-1}`}>Previous</Link>}<span>Page {page} · {count??0} orders</span>{offset+50<(count??0)&&<Link className="underline" href={`?page=${page+1}`}>Next</Link>}</nav>
     </div>
   );
 }
