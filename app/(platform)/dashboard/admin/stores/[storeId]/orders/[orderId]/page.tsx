@@ -1,3 +1,4 @@
+import {OwnerOrderEarnings} from '@/components/dashboard/owner-order-earnings';
 import {notFound} from 'next/navigation';
 import {requireAdmin} from '@/lib/auth';
 import {createAdminClient} from '@/lib/supabase/admin';
@@ -11,5 +12,5 @@ export default async function AdminStoreOrderPage({params}:{params:Promise<{stor
  if(!data)notFound();
  const order=await customerOrderView(data.id);
  if(!order)notFound();
- return <OrderStatusView order={order}/>;
+ return <div className="space-y-6"><OwnerOrderEarnings orderId={orderId} admin/><OrderStatusView order={order}/></div>;
 }

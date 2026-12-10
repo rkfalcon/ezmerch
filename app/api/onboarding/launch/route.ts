@@ -1,3 +1,4 @@
+import { EARNINGS_POLICY } from "@/lib/earnings/policy";
 import { onboardingStore } from "@/lib/onboarding/store";
 import { revalidatePath } from "next/cache";
 export async function POST(request: Request) {
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
       .update({
         selling_enabled: true,
         earnings_policy_accepted_at: new Date().toISOString(),
-        earnings_policy_version: "owner-margin-70-30-30days-v1",
+        earnings_policy_version: EARNINGS_POLICY,
       })
       .eq("id", store.id);
     if (saveError) throw saveError;

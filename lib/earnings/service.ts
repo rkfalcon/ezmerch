@@ -2,7 +2,7 @@ import type Stripe from "stripe";
 import { stripe } from "../stripe";
 import { createAdminClient } from "../supabase/admin";
 import { stripeReady } from "../onboarding/validation";
-import { EARNINGS_POLICY, earningsDeadline } from "./policy";
+import { EARNINGS_POLICY, LEGACY_EARNINGS_POLICY, earningsDeadline } from "./policy";
 
 export async function recordPayoutReadiness(
   account: Stripe.Account,
@@ -19,7 +19,8 @@ export async function recordOwnerEarning(
   payment: Stripe.PaymentIntent,
   paidAt: string,
 ) {
-  if (payment.metadata.revenue_split_version !== EARNINGS_POLICY) return;
+  const policy = payment.metadata.revenue_split_version;
+  if (![EARNINGS_POLICY, LEGACY_EARNINGS_POLICY].includes(policy)) return;
   const db = createAdminClient();
   const { data: order, error } = await db
     .from("orders")
@@ -34,6 +35,7 @@ export async function recordOwnerEarning(
     p_order: order.id,
     p_sold_at: paidAt,
     p_production: cost,
+    ...(policy === EARNINGS_POLICY ? {p_policy: policy} : {}),
   });
   if (saveError) throw saveError;
   await stripe.paymentIntents.update(payment.id, {

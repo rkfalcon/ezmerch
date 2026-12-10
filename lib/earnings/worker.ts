@@ -1,8 +1,9 @@
 import type Stripe from "stripe";
+import {readProcessingFees} from "./processing-fees";
 import { createAdminClient } from "../supabase/admin";
 import { stripe as defaultStripe } from "../stripe";
 import { stripeReady } from "../onboarding/validation";
-import { DAY_MS, earningsEligibility, refundableOwnerShare } from "./policy";
+import { DAY_MS, EARNINGS_POLICY, earningsEligibility, ownerFeeAllocation } from "./policy";
 
 type DB = ReturnType<typeof createAdminClient>;
 interface Earning {
@@ -10,6 +11,7 @@ interface Earning {
   store_id: string;
   sold_at: string;
   deadline_at: string;
+  policy_version: string;
   original_owner_cents: number;
   owner_cents: number;
   status: string;
@@ -82,7 +84,7 @@ export async function processOwnerEarnings(
         throw new Error("Could not load earnings order");
       const payment = await stripe.paymentIntents.retrieve(
         order.stripe_payment_intent_id,
-        { expand: ["latest_charge"] },
+        { expand: ["latest_charge.balance_transaction"] },
       );
       const charge = payment.latest_charge as Stripe.Charge | null;
       if (
@@ -120,11 +122,11 @@ export async function processOwnerEarnings(
         qualifiedAt ?? null,
         new Date().toISOString(),
       );
-      let ownerCents = refundableOwnerShare(
-        e.original_owner_cents,
-        charge.amount,
-        charge.amount_refunded,
-      );
+      const ownerPaysFees = e.policy_version === EARNINGS_POLICY;
+      // A missing balance transaction is retried; never transfer an estimated fee.
+      const fee = ownerPaysFees ? await readProcessingFees(charge, stripe) : 0;
+      const allocation = ownerFeeAllocation(e.original_owner_cents, charge.amount, charge.amount_refunded, fee);
+      let ownerCents = allocation.net;
       // Never transfer disputed funds. A won dispute will wake this order again.
       let disputeOpen = charge.disputed;
       if (disputeOpen) {
@@ -207,7 +209,8 @@ export async function processOwnerEarnings(
         timeZone: "UTC",
         timeZoneName: "short",
       });
-      const base = `${store.name}: order ${e.order_id}. Your 70% share after product and printing costs is ${money(e.original_owner_cents)}. Shipping and tax are excluded.`;
+      const feeText = ownerPaysFees ? ` Stripe processing fees: ${money(fee)}. Net earnings after fees: ${money(ownerCents)}.` : " Stripe processing fees are paid by VeryMerch under this order’s original policy.";
+      const base = `${store.name}: order ${e.order_id}. Your 70% share after product and printing costs is ${money(e.original_owner_cents)}. Shipping and tax are excluded from the margin split.${feeText}`;
       if (status === "pending") {
         await notice(
           "sale",
@@ -226,7 +229,7 @@ export async function processOwnerEarnings(
         await notice(
           "expired",
           `Payout setup deadline passed for ${store.name}`,
-          `The 30-day setup deadline for order ${e.order_id} passed on ${deadline}. VeryMerch retains this sale's merchandise margin. Complete Stripe setup to receive 70% on future sales and any earlier sales still within their 30-day windows.`,
+          `The 30-day setup deadline for order ${e.order_id} passed on ${deadline}. VeryMerch retains this sale's merchandise margin. Complete Stripe setup to receive 70% of merchandise margin, less processing fees under the applicable order policy, on future sales and any earlier sales still within their 30-day windows.`,
         );
       } else if (status === "transferred") {
         await notice(
@@ -235,6 +238,8 @@ export async function processOwnerEarnings(
           `${money(ownerCents)} for order ${e.order_id} was transferred to your Stripe account. Stripe's payout schedule determines when it reaches your bank.`,
         );
       }
+      if (ownerPaysFees && allocation.shortfall > 0)
+        await notice("issue", "Processing fee balance needs review", `Order ${e.order_id} has ${money(allocation.shortfall)} in processing fees not covered by its remaining earnings. No bank debit has been made. An administrator must review this balance.`);
       if (adjustmentNeeded)
         await notice(
           "issue",
@@ -255,6 +260,7 @@ export async function processOwnerEarnings(
       await save({
         status,
         owner_cents: ownerCents,
+        ...(ownerPaysFees ? {processing_fee_cents: fee, gross_owner_cents: allocation.gross, processing_fee_shortfall_cents: allocation.shortfall} : {}),
         qualified_at: qualifiedAt,
         stripe_transfer_id: transfer?.id ?? null,
         transferred_cents: transfer?.amount ?? 0,

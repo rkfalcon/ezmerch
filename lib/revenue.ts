@@ -5,7 +5,8 @@ interface Store {
 
 /** Split merchandise margin after Printful production costs, in integer cents.
  * Shipping and tax are retained separately, never paid to the store owner.
- * Stripe processing fees are paid from the platform's retained funds.
+ * This is the gross owner share. For new-policy orders the payout worker deducts
+ * actual Stripe processing fees before transferring net owner earnings.
  */
 export function calculateRevenueSplit(
   store: Store,

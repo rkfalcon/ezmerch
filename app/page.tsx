@@ -136,6 +136,7 @@ export default async function HomePage() {
       {/* Footer */}
       <footer className="border-t py-8">
         <div className="container mx-auto px-4 text-center text-sm text-muted-foreground">
+          <Link className="underline" href="/terms">Seller earnings policy</Link>
           <p>&copy; {new Date().getFullYear()} VeryMerch. All rights reserved.</p>
         </div>
       </footer>

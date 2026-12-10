@@ -52,9 +52,9 @@ export function LineupProductPrice({
   const estimate = costs ? earningsEstimate(open ? selectedVariants : variants, costs, open ? Math.round(Number(price) * 100) : undefined) : null;
   const savedPrices = variants.map(v => Math.round(Number(v.retail_price) * 100)).filter(Number.isFinite);
   const earnings = <div className="text-xs space-y-1 whitespace-normal" aria-live="polite">
-    <p className="font-medium">Estimated owner earnings: {estimate && !estimate.belowCost ? `${moneyRange(estimate.profitMin, estimate.profitMax)} per item` : estimate?.belowCost ? "Price is below production cost" : costs || costError ? "Unavailable" : "Loading…"}</p>
+    <p className="font-medium">Estimated owner earnings before processing fees: {estimate && !estimate.belowCost ? `${moneyRange(estimate.profitMin, estimate.profitMax)} per item` : estimate?.belowCost ? "Price is below production cost" : costs || costError ? "Unavailable" : "Loading…"}</p>
     {open && estimate && !estimate.belowCost && <p>Estimated production cost: {moneyRange(estimate.costMin, estimate.costMax)} per item</p>}
-    {open && <p className="text-muted-foreground">Your estimated earnings = (selling price − production cost) × 70%. This estimate uses catalog costs for this product’s decoration technique; final order costs and any extra production charges can change earnings. Shipping and tax are excluded. Payout eligibility rules still apply.</p>}
+    {open && <p className="text-muted-foreground">Your estimated earnings = (selling price − production cost) × 70%, before Stripe processing fees. The actual payment processing fee is deducted from the owner’s order earnings before transfer. This estimate uses catalog costs for this product’s decoration technique; final order costs and any extra production charges can change earnings. Shipping and tax are excluded. Payout eligibility rules still apply.</p>}
   </div>;
   if (!open)
     return (

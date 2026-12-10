@@ -120,6 +120,13 @@ export async function POST(request: Request) {
       break;
     }
 
+    case "charge.updated": {
+      const charge = event.data.object as Stripe.Charge;
+      const paymentId = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
+      if (paymentId) await wakeOwnerEarning(paymentId);
+      break;
+    }
+
     case "charge.refunded": {
       const charge = event.data.object as Stripe.Charge;
       const paymentIntentId =

@@ -305,11 +305,12 @@ export function StoreOnboarding() {
               )}
               <p className="text-sm">
                 You earn 70% of merchandise margin after product and printing
-                costs. Complete Stripe verification within 30 days of each sale
+                costs, less actual Stripe payment processing fees on the full customer payment. Complete Stripe verification within 30 days of each sale
                 to collect that sale’s share. After its deadline, VeryMerch
                 retains 100% of that sale’s margin. Once verified, future sales
                 qualify automatically. Shipping and tax are excluded.
               </p>
+              <Link className="text-sm underline" href="/terms">Seller earnings and processing fee policy</Link>
               {!store.selling_enabled && (
                 <>
                   <label className="flex items-start gap-2 text-sm">
@@ -319,7 +320,7 @@ export function StoreOnboarding() {
                       onChange={(e) => setAcceptedPolicy(e.target.checked)}
                       className="mt-1"
                     />
-                    I agree to the 70/30 split and the 30-day Stripe setup
+                    I agree to the 70/30 split, owner-paid processing fees, and the 30-day Stripe setup
                     deadline for each sale.
                   </label>
                   <Button

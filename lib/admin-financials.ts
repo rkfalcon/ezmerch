@@ -14,7 +14,7 @@ export function adminOrderFinancials(order:AdminFinancialOrder){
  const actual=order.order_actual_financials;
  const actualCosts=actual&&!actual.printful_error?actual.printful_total_cents:null;
  const fees=actual&&!actual.stripe_error?actual.stripe_fee_cents:null;
- return {...f,production,profit:production===null?null:f.sales-production-f.earnings,actualCosts,fees,net:actualNetProfit(actual,f.earnings,f.transferred)};
+ return {...f,production,profit:production===null?null:f.sales-production-f.earnings,actualCosts,fees,net:f.feePending?null:actualNetProfit(actual,f.earnings,f.transferred)};
 }
 export function summarizeAdmin(orders:AdminFinancialOrder[]){
  const summary=summarizeStore(orders);

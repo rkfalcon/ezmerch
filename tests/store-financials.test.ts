@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {orderFinancials,summarizeStore,type StoreFinancialOrder} from '../lib/store-financials';
 const order:StoreFinancialOrder={id:'1',created_at:'2026-12-10',customer_email:'buyer@example.com',status:'fulfilling',subtotal_cents:19700,total_cents:21819,platform_fee_cents:15230,order_tracking:null,owner_earnings:null};
 test('sales exclude shipping and tax, while legacy earnings do not pretend to be transferred',()=>{
- assert.deepEqual(orderFinancials(order),{sales:19700,earnings:4470,transferred:0,state:'legacy',awaiting:0,held:0,untracked:4470});
+ assert.deepEqual(orderFinancials(order),{feePending:false,ownerFees:0,gross:4470,feeShortfall:0,sales:19700,earnings:4470,transferred:0,state:'legacy',awaiting:0,held:0,untracked:4470});
 });
 test('ledger earnings override legacy estimates and distinguish holds, eligible transfers and reversals',()=>{
  const base={...order,owner_earnings:{owner_cents:3000,status:'eligible',transferred_cents:1000,reversed_cents:200}};

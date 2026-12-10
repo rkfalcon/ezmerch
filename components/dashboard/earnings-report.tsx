@@ -1,3 +1,4 @@
+import {EARNINGS_POLICY} from "@/lib/earnings/policy";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import Link from "next/link";
@@ -45,7 +46,7 @@ export async function EarningsReport({
       </h1>
       <p className="max-w-3xl text-sm text-muted-foreground">
         Owners receive 70% of merchandise margin after product and printing
-        costs. Complete Stripe verification within 30 days of each sale to
+        costs, less the actual Stripe payment processing fees for new-policy orders. Fees apply to the full customer payment, including shipping and tax. Existing orders keep their original fee policy. Complete Stripe verification within 30 days of each sale to
         collect its share. After that deadline, VeryMerch retains that sale’s
         margin. Verified owners qualify for future sales and earlier sales still
         within their 30-day windows. Shipping and tax are separate.
@@ -55,6 +56,7 @@ export async function EarningsReport({
         Stripe’s schedule. This ledger covers sales under the new 30-day policy;
         older orders remain in Orders.
       </p>
+      <Link className="underline" href="/terms">Read the seller earnings and processing fee policy</Link>
       {!admin && (
         <Link
           className="inline-block rounded-md bg-primary px-4 py-2 text-primary-foreground"
@@ -75,7 +77,8 @@ export async function EarningsReport({
                   "Sale date (UTC)",
                   "Setup deadline (UTC)",
                   "Original share",
-                  "Current share",
+                  "Processing fees",
+                  "Net earnings",
                   "Status",
                   "Transfer",
                 ].map((h) => (
@@ -119,7 +122,8 @@ export async function EarningsReport({
                   <td className="p-3">
                     ${(row.original_owner_cents / 100).toFixed(2)}
                   </td>
-                  <td className="p-3">${(row.owner_cents / 100).toFixed(2)}</td>
+                  <td className="p-3">{row.policy_version===EARNINGS_POLICY?(row.processing_fee_cents==null?'Pending':`$${(row.processing_fee_cents/100).toFixed(2)}`):'Paid by VeryMerch'}{row.processing_fee_shortfall_cents>0&&<p>Unpaid fees for review: ${(row.processing_fee_shortfall_cents/100).toFixed(2)}</p>}</td>
+                  <td className="p-3">{row.policy_version===EARNINGS_POLICY&&row.processing_fee_cents==null?'Pending':`$${(row.owner_cents / 100).toFixed(2)}`}</td>
                   <td className="p-3">
                     {labels[row.status] ?? row.status}
                     {row.last_error && (
