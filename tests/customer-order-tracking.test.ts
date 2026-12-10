@@ -73,3 +73,15 @@ test('buyer access requires a verified email and treats wildcard characters lite
  await buyerOrders({...user,email_confirmed_at:'2026-12-10'},db);
  assert.deepEqual(filters,['buyer\\%\\_@example.com']);
 });
+
+test('customer receipt uses purchased prices and excludes supplier data',async()=>{
+ const {customerOrderView}=await import('../lib/customer-orders');
+ const rows:Record<string,unknown>={orders:{id:'order',created_at:'2026-12-10',subtotal_cents:7000,shipping_cents:500,tax_cents:0,total_cents:7500,stores:{name:'Store'},printful_order_id:999,order_items:[{id:'item',variant_key:'42',quantity:2,price_cents:3500,products:{title:'Quarter zip',variants:[{variant_id:42,color:'Navy',size:'L',retail_price:'99.00',sync_variant_id:777}]}}]},order_tracking:{status:'preparing',changed_at:'2026-12-10',checked_at:null,sync_error:false},order_status_history:[]};
+ const db={from(table:string){const result={data:rows[table],error:null};const q={select(){return q},eq(){return q},single:async()=>result,order:async()=>result};return q}} as unknown as Parameters<typeof customerOrderView>[1];
+ const view=await customerOrderView('order',db);
+ assert.equal(view?.items[0].unitPriceCents,3500);
+ assert.equal(view?.items[0].lineTotalCents,7000);
+ assert.equal(view?.items[0].color,'Navy');assert.equal(view?.items[0].size,'L');
+ assert.equal(view?.totalCents,7500);
+ assert.doesNotMatch(JSON.stringify(view),/printful|sync_variant|retail_price/);
+});
