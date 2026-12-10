@@ -36,24 +36,10 @@ import { toInvitationStore } from "@/lib/invitations/email";
 import { invitationTemplate } from "@/lib/invitations/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ProductPublishToggle } from "@/components/dashboard/product-publish-toggle";
-import { RefundButton } from "@/components/dashboard/refund-button";
+import { StoreOrderList } from "@/components/dashboard/store-order-list";
 import { LineupLogo } from "@/components/dashboard/lineup-logo";
 import { LineupProductPrice } from "@/components/dashboard/lineup-product-price";
 import { ProductColorPreview } from "@/components/dashboard/product-color-preview";
-
-const statusColors: Record<
-  string,
-  "default" | "secondary" | "outline" | "destructive"
-> = {
-  pending: "secondary",
-  paid: "default",
-  fulfilling: "secondary",
-  fulfillment_failed: "destructive",
-  shipped: "outline",
-  delivered: "outline",
-  failed: "destructive",
-  refunded: "secondary",
-};
 
 export default async function AdminStoreDetailPage({
   params,
@@ -82,7 +68,7 @@ export default async function AdminStoreDetailPage({
   // Fetch orders
   const { data: orders } = await createAdminClient()
     .from("orders")
-    .select("*")
+    .select("id,created_at,customer_email,status,total_cents,subtotal_cents,platform_fee_cents,order_tracking(status)")
     .eq("store_id", storeId)
     .order("created_at", { ascending: false });
 
@@ -287,70 +273,7 @@ export default async function AdminStoreDetailPage({
 
         {/* ORDERS TAB */}
         <TabsContent value="orders" className="mt-6">
-          <h2 className="text-lg font-semibold mb-4">Orders</h2>
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Customer</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Total</TableHead>
-                  <TableHead className="text-right">Platform Retained</TableHead>
-                  <TableHead className="text-right">Owner Earnings</TableHead>
-                  <TableHead>Available actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {orders && orders.length > 0 ? (
-                  orders.map((order) => (
-                    <TableRow key={order.id}>
-                      <TableCell>
-                        {new Date(order.created_at).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell>{order.customer_email}</TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={statusColors[order.status] ?? "secondary"}
-                        >
-                          {order.status.replace("_", " ")}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        ${(order.total_cents / 100).toFixed(2)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        ${(order.platform_fee_cents / 100).toFixed(2)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        $
-                        {(
-                          (order.subtotal_cents - order.platform_fee_cents) /
-                          100
-                        ).toFixed(2)}
-                      </TableCell>
-                      <TableCell>
-                        <Link className="underline block" href={`/dashboard/admin/orders/${order.id}`}>View order</Link>
-                        {order.status !== "refunded" &&
-                          order.stripe_payment_intent_id && (
-                            <RefundButton orderId={order.id} />
-                          )}
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell
-                      colSpan={7}
-                      className="text-center py-8 text-muted-foreground"
-                    >
-                      No orders yet.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
+          <StoreOrderList orders={orders} basePath={`/dashboard/admin/stores/${storeId}/orders`}/>
         </TabsContent>
 
         {/* SETTINGS TAB */}
