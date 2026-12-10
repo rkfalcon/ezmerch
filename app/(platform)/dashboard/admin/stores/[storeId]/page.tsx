@@ -80,7 +80,7 @@ export default async function AdminStoreDetailPage({
     .order("created_at", { ascending: false });
 
   // Fetch orders
-  const { data: orders } = await supabase
+  const { data: orders } = await createAdminClient()
     .from("orders")
     .select("*")
     .eq("store_id", storeId)

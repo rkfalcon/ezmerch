@@ -1,3 +1,5 @@
+import { requireAdmin } from "@/lib/auth";
+import { createAdminClient } from "@/lib/supabase/admin";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 const labels: Record<string, string> = {
@@ -16,17 +18,23 @@ export async function EarningsReport({
   admin?: boolean;
   page?: number;
 }) {
-  const db = await createClient();
+  if (admin) await requireAdmin();
+  const db = admin ? createAdminClient() : await createClient();
   const offset = (page - 1) * 50;
   const { data, error } = await db
     .from("owner_earnings")
-    .select("*, stores(name,slug), orders(stripe_payment_intent_id)", {
+    .select("*, stores(name,slug)", {
       count: "exact",
     })
     .order("sold_at", { ascending: false })
     .range(offset, offset + 50);
   if (error) throw new Error("Could not load earnings");
   const rows = data?.slice(0, 50) ?? [];
+  const paymentIds = new Map<string,string>();
+  if (admin && rows.length) {
+    const {data: payments} = await createAdminClient().from("orders").select("id,stripe_payment_intent_id").in("id",rows.map(row=>row.order_id));
+    for (const payment of payments??[]) paymentIds.set(payment.id,payment.stripe_payment_intent_id);
+  }
   const path = admin
     ? "/dashboard/admin/earnings"
     : "/dashboard/store/earnings";
@@ -85,10 +93,10 @@ export async function EarningsReport({
                       {row.stores?.name}
                     </Link>
                     <p className="mt-1 font-mono text-xs">{row.order_id}</p>
-                    {admin && row.orders?.stripe_payment_intent_id && (
+                    {admin && paymentIds.get(row.order_id) && (
                       <a
                         className="underline"
-                        href={`https://dashboard.stripe.com/payments/${row.orders.stripe_payment_intent_id}`}
+                        href={`https://dashboard.stripe.com/payments/${paymentIds.get(row.order_id)}`}
                         target="_blank"
                         rel="noreferrer"
                       >

@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getUserWithRole } from "@/lib/auth";
 import { refundParameters } from "@/lib/stripe-refunds";
 import { stripe } from "@/lib/stripe";
@@ -8,11 +8,11 @@ import { revalidatePath } from "next/cache";
 
 export async function issueRefund(orderId: string) {
   const user = await getUserWithRole();
-  if (!user) {
+  if (!user?.isAdmin) {
     return { error: "Unauthorized" };
   }
 
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   // Fetch the order
   const { data: order } = await supabase
@@ -23,19 +23,6 @@ export async function issueRefund(orderId: string) {
 
   if (!order) {
     return { error: "Order not found" };
-  }
-
-  // Authorization: admin can refund any order, store owner only their store's orders
-  if (!user.isAdmin) {
-    const { data: store } = await supabase
-      .from("stores")
-      .select("owner_id")
-      .eq("id", order.store_id)
-      .single();
-
-    if (!store || store.owner_id !== user.id) {
-      return { error: "Forbidden" };
-    }
   }
 
   if (order.status === "refunded") {

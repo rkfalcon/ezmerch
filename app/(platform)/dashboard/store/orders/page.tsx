@@ -1,92 +1,15 @@
-import { requireStoreOwner } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
-import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { RefundButton } from "@/components/dashboard/refund-button";
-
-const statusColors: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
-  pending: "secondary",
-  paid: "default",
-  fulfilling: "default",
-  fulfillment_failed: "destructive",
-  shipped: "outline",
-  delivered: "outline",
-  failed: "destructive",
-  refunded: "secondary",
-};
-
-export default async function StoreOrdersPage() {
-  const user = await requireStoreOwner();
-  const supabase = await createClient();
-
-  const { data: orders } = await supabase
-    .from("orders")
-    .select("*")
-    .eq("store_id", user.storeId)
-    .order("created_at", { ascending: false });
-
-  return (
-    <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold">Orders</h1>
-        <p className="text-muted-foreground">View your store&apos;s orders</p>
-      </div>
-
-      <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Date</TableHead>
-              <TableHead>Customer</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Subtotal</TableHead>
-              <TableHead className="text-right">Your Earnings</TableHead>
-              <TableHead>Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {orders && orders.length > 0 ? (
-              orders.map((order) => (
-                <TableRow key={order.id}>
-                  <TableCell>
-                    {new Date(order.created_at).toLocaleDateString()}
-                  </TableCell>
-                  <TableCell>{order.customer_email}</TableCell>
-                  <TableCell>
-                    <Badge variant={statusColors[order.status] ?? "secondary"}>
-                      {order.status.replace("_", " ")}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    ${(order.subtotal_cents / 100).toFixed(2)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    ${((order.subtotal_cents - order.platform_fee_cents) / 100).toFixed(2)}
-                  </TableCell>
-                  <TableCell>
-                    {order.status !== "refunded" && order.stripe_payment_intent_id && (
-                      <RefundButton orderId={order.id} />
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                  No orders yet.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
-    </div>
-  );
+import Link from 'next/link';
+import {requireStoreOwner} from '@/lib/auth';
+import {createAdminClient} from '@/lib/supabase/admin';
+import {customerStatusLabels} from '@/lib/customer-order-status';
+import {RefreshStatusButton} from '@/components/dashboard/refresh-status-button';
+export default async function StoreOrdersPage(){
+ const user=await requireStoreOwner();
+ const {data:store}=await createAdminClient().from('stores').select('id').eq('id',user.storeId).eq('owner_id',user.id).single();
+ if(!store)return <p>Select a store you own to view orders.</p>;
+ const {data:orders,error}=await createAdminClient().from('orders').select('id,created_at,customer_email,order_tracking(status)').eq('store_id',store.id).order('created_at',{ascending:false});
+ if(error)throw new Error('Orders could not be loaded');
+ return <div className="space-y-5"><header className="flex flex-wrap justify-between gap-4"><div><h1 className="text-2xl font-bold">Orders</h1><p>Order status and updates for your store.</p></div><RefreshStatusButton/></header>
+ <div className="space-y-3">{!orders?.length?<p>No orders yet.</p>:orders.map(o=>{const t=o.order_tracking as unknown as {status:string}|null;return <Link key={o.id} href={`/dashboard/store/orders/${o.id}`} className="block rounded-lg border p-4 space-y-1"><strong>{customerStatusLabels[t?.status??'received']}</strong><p>{o.customer_email}</p><p className="text-xs text-muted-foreground">{new Date(o.created_at).toLocaleDateString()} · {o.id}</p><span className="underline text-sm">View status updates</span></Link>})}</div>
+ </div>;
 }

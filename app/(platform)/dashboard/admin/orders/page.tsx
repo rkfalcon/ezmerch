@@ -1,6 +1,6 @@
+import { createAdminClient } from "@/lib/supabase/admin";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -26,9 +26,8 @@ const statusColors: Record<string, "default" | "secondary" | "outline" | "destru
 
 export default async function AdminOrdersPage() {
   await requireAdmin();
-  const supabase = await createClient();
 
-  const { data: orders } = await supabase
+  const { data: orders } = await createAdminClient()
     .from("orders")
     .select("*, stores(name, slug)")
     .order("created_at", { ascending: false });

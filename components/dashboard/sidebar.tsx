@@ -57,6 +57,7 @@ export function DashboardSidebar({ user }: { user: UserWithRole }) {
         <p className="text-xs text-muted-foreground truncate">{user.email}</p>
       </SidebarHeader>
       <SidebarContent>
+        <SidebarGroup><SidebarMenu><SidebarMenuItem><SidebarMenuButton render={<Link href="/dashboard/my-orders" />}>My orders</SidebarMenuButton></SidebarMenuItem><SidebarMenuItem><SidebarMenuButton render={<Link href="/dashboard/notifications" />}>Order alerts</SidebarMenuButton></SidebarMenuItem></SidebarMenu></SidebarGroup>
         {!user.isAdmin && !user.isStoreOwner && (
           <SidebarGroup>
             <Link href="/dashboard/onboarding" className="p-2 text-sm">

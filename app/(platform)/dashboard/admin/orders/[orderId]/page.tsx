@@ -1,7 +1,7 @@
+import { createAdminClient } from "@/lib/supabase/admin";
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireAdmin } from '@/lib/auth';
-import { createClient } from '@/lib/supabase/server';
 import { getOrder } from '@/lib/printful';
 import type { PrintfulOrder } from '@/lib/printful-types';
 import { supplierStatusLabel, supplierMoney, safeExternalUrl } from '@/lib/order-display';
@@ -16,8 +16,7 @@ export default async function AdminOrderPage({params}:{params:Promise<{orderId:s
   await requireAdmin();
   const {orderId}=await params;
   if(!/^[0-9a-f-]{36}$/i.test(orderId)) notFound();
-  const db=await createClient();
-  const {data:order,error}=await db.from('orders').select('*,stores(name),order_items(*,products(title))').eq('id',orderId).single();
+  const {data:order,error}=await createAdminClient().from('orders').select('*,stores(name),order_items(*,products(title))').eq('id',orderId).single();
   if(error || !order) notFound();
   let supplier:PrintfulOrder|null=null;
   let supplierError:string|null=null;

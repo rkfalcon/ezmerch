@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {PGlite} from '@electric-sql/pglite';
+import {readFileSync} from 'node:fs';
+import {publicOrderStatus} from '../lib/customer-order-status';
+import type {PrintfulOrder} from '../lib/printful-types';
+
+test('customer status mapping never exposes supplier statuses and respects refunds and split shipments',()=>{
+ const o={status:'pending',shipments:[]} as unknown as PrintfulOrder;
+ assert.equal(publicOrderStatus('fulfilling',o),'preparing');
+ assert.equal(publicOrderStatus('refunded',o),'refunded');
+ assert.equal(publicOrderStatus('fulfilling',{...o,status:'inprocess'}),'in_production');
+ assert.equal(publicOrderStatus('fulfilling',{...o,status:'onhold'}),'on_hold');
+ assert.equal(publicOrderStatus('fulfilling',{...o,status:'future'},'in_production'),'in_production');
+ const shipments=[{shipped_at:1,delivered_at:2},{shipped_at:null,delivered_at:null}] as unknown as PrintfulOrder['shipments'];
+ assert.equal(publicOrderStatus('fulfilling',{...o,status:'fulfilled',shipments}),'partially_shipped');
+ assert.equal(publicOrderStatus('shipped',{...o,status:'fulfilled',shipments:[shipments[0]]}),'delivered');
+});
+
+test('tracking projection protects supplier fields and generates private deduplicated status alerts',async()=>{
+ const db=new PGlite();const id='2765a27f-0b59-4e56-9a88-85821aa0a79a';
+ try{
+ await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create schema private;
+ create table auth.users(id int,email text,email_confirmed_at timestamptz);
+ create table stores(id int primary key,owner_id int,name text);create table user_roles(user_id int,role text);
+ create table orders(id uuid primary key,store_id int,customer_id int,customer_email text,status text,subtotal_cents int,shipping_cents int,tax_cents int,total_cents int,platform_fee_cents int,created_at timestamptz default now(),updated_at timestamptz default now(),tracking_number text,tracking_url text,printful_order_id bigint,printful_store_id text,printful_error text,stripe_payment_intent_id text);
+ create table order_items(id int,order_id uuid,product_id int,quantity int,price_cents int,printful_sync_variant_id bigint);
+ create table notifications(recipient_id int,store_id int,title text,message text,href text,event_key text);
+ create unique index notifications_event on notifications(recipient_id,event_key) where event_key is not null;
+ grant select on orders,order_items to authenticated;grant select on orders to service_role;
+ insert into auth.users values(1,'buyer@example.com',now()),(2,'admin@example.com',now()),(3,'unverified@example.com',null);
+ insert into stores values(1,1,'Test store');insert into user_roles values(2,'admin');
+ insert into orders(id,store_id,customer_email,status,printful_order_id,printful_error)values('${id}',1,'buyer@example.com','fulfilling',123,'private supplier failure');
+ `);
+ await db.exec(readFileSync('supabase/migrations/20261210172420_order_status_emails.sql','utf8'));
+ // The production legacy failure trigger is removed by the new unified pipeline.
+ await db.exec(`create function private.test_legacy() returns trigger language plpgsql as $$begin return new;end$$;
+ create trigger order_fulfillment_problem after update on orders for each row execute function private.test_legacy();`);
+ await db.exec(readFileSync('supabase/migrations/20261210173939_customer_order_tracking.sql','utf8'));
+ assert.equal((await db.query('select * from order_status_emails')).rows.length,0,'backfill must not send old-order emails');
+ const token=(await db.query<{token:string}>('select token from order_tracking')).rows[0].token;assert.notEqual(token,id);
+ await db.exec(`update order_tracking set status='in_production',revision=revision+1 where order_id='${id}';`);
+ let emails=(await db.query<{email_payload:{text:string};event_key:string}>('select * from order_status_emails')).rows;
+ assert.equal(emails.length,2);assert.ok(emails.every(e=>e.email_payload.text.includes('/track/'+token)&&!e.email_payload.text.includes('Printful')));
+ assert.equal((await db.query('select * from notifications')).rows.length,2);
+ await db.exec(`select enqueue_order_status_emails('${id}','in_production');update order_tracking set checked_at=now() where order_id='${id}';`);
+ assert.equal((await db.query('select * from order_status_emails')).rows.length,2);
+ await db.exec(`update orders set status='fulfillment_failed' where id='${id}';update orders set status='fulfilling' where id='${id}';`);
+ emails=(await db.query<{email_payload:{text:string};event_key:string}>("select * from order_status_emails where kind='preparing'")).rows;
+ assert.ok(emails.every(e=>e.email_payload.text.includes('resolved')));
+ await db.exec(`update orders set status='refunded' where id='${id}';select * from claim_order_status_email();`);
+ assert.equal((await db.query("select * from order_status_emails where email_status='pending' and kind<>'refunded'")).rows.length,0);
+ await db.exec('set role authenticated');
+ await db.query('select id,status from orders');
+ await assert.rejects(db.query('select printful_order_id from orders'),/permission denied/);
+ await assert.rejects(db.query('select printful_error from orders'),/permission denied/);
+ await assert.rejects(db.query('select stripe_payment_intent_id from orders'),/permission denied/);
+ await assert.rejects(db.query('select printful_sync_variant_id from order_items'),/permission denied/);
+ await assert.rejects(db.query('select * from order_tracking'),/permission denied/);
+ await assert.rejects(db.query(`select enqueue_order_status_emails('${id}','refunded')`),/permission denied/);
+ await db.exec('reset role;set role service_role');
+ await db.query(`select enqueue_order_status_emails('${id}','refunded')`);
+ }finally{await db.close()}
+});
+
+test('buyer access requires a verified email and treats wildcard characters literally',async()=>{
+ const {buyerOrders}=await import('../lib/buyer-orders');
+ const filters:string[]=[];
+ const query={select(){return query},ilike(_column:string,value:string){filters.push(value);return query},order:async()=>({data:[],error:null})};
+ const db={from(){return query}} as unknown as Parameters<typeof buyerOrders>[1];
+ const user={id:'buyer',email:'buyer%_@example.com',email_confirmed_at:undefined} as unknown as Parameters<typeof buyerOrders>[0];
+ assert.deepEqual(await buyerOrders(user,db),[]);assert.equal(filters.length,0);
+ await buyerOrders({...user,email_confirmed_at:'2026-12-10'},db);
+ assert.deepEqual(filters,['buyer\\%\\_@example.com']);
+});
