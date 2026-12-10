@@ -15,5 +15,5 @@ test('refunds remove merchandise profit while transfer reversals and deadlines a
 test('negative margins remain visible, zero costs are known, and report keys are allowlisted',()=>{
  assert.equal(adminOrderFinancials({...order,owner_earnings:{...order.owner_earnings!,production_cost_cents:20000}}).profit,-4770);
  assert.equal(adminOrderFinancials({...order,owner_earnings:{...order.owner_earnings!,production_cost_cents:0}}).production,0);
- assert.equal(financialMetric('profit'),'profit');assert.equal(financialMetric('toString'),'sales');assert.equal(financialMetric('arbitrary'),'sales');
+ assert.equal(financialMetric('net'),'net');assert.equal(financialMetric('toString'),'sales');assert.equal(financialMetric('arbitrary'),'sales');
 });

@@ -24,6 +24,10 @@
     {
       "path": "/api/cron/order-status",
       "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/order-financials",
+      "schedule": "*/5 * * * *"
     }
   ],
   "functions": {

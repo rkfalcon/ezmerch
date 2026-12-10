@@ -6,7 +6,7 @@ import { getOrder } from '@/lib/printful';
 import type { PrintfulOrder } from '@/lib/printful-types';
 import { supplierStatusLabel, supplierMoney, safeExternalUrl } from '@/lib/order-display';
 import { RefreshOrderButton } from '@/components/dashboard/refresh-order-button';
-import { RefundButton } from '@/components/dashboard/refund-button';
+import {AdminOrderActualProfit} from '@/components/dashboard/admin-order-actual-profit';
 
 export const dynamic='force-dynamic';
 const date=(seconds?: number | null)=>seconds ? new Date(seconds*1000).toLocaleString('en-US',{timeZone:'America/New_York'})+' ET' : 'Not yet';
@@ -38,6 +38,7 @@ export default async function AdminOrderPage({params}:{params:Promise<{orderId:s
       <div><h1 className="text-2xl font-bold">Order details</h1><p>{order.stores?.name}</p><p className="text-xs text-muted-foreground break-all">VeryMerch order {order.id}</p></div>
       <RefreshOrderButton />
     </header>
+    <AdminOrderActualProfit orderId={order.id}/>
     <div className="grid gap-4 md:grid-cols-2">
       <section className={section}><h2 className="font-semibold">VeryMerch order</h2>
         <p>Status: <strong>{order.status.replaceAll('_',' ')}</strong></p>
@@ -92,9 +93,6 @@ export default async function AdminOrderPage({params}:{params:Promise<{orderId:s
         {recipient && <address className="not-italic">{recipient.name}<br/>{recipient.address1}<br/>{recipient.address2 && <>{recipient.address2}<br/></>}{recipient.city}, {recipient.state_code} {recipient.zip}<br/>{recipient.country_code}</address>}
       </section>
     </div>
-    <section className={section}><h2 className="font-semibold">Payment actions</h2>
-      <p className="text-sm text-muted-foreground">“Issue refund” is an available action, not an order status. Refunding the customer does not automatically cancel Printful production.</p>
-      {order.status==='refunded'?<p>Order marked refunded.</p>:order.stripe_payment_intent_id?<RefundButton orderId={order.id}/>:<p>No payment is linked.</p>}
-    </section>
+
   </div>;
 }
