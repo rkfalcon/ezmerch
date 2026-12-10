@@ -26,3 +26,8 @@ Validation:
 - Production migration applied with migration history in one transaction.
 - Production grants verified: anonymous/authenticated SELECT denied, service
   SELECT/INSERT allowed and UPDATE denied. Security advisor findings unchanged.
+- Deployment `dpl_J2ttsbSuDybXSWpc4E7QxtghEZQx` built successfully and was promoted.
+- Staged and live `https://www.verymerch.com/api/checkout` returned HTTP 200 for
+  four quarter-zip variants (quantities 1,2,1,1) plus one beanie. Production snapshot
+  verified five lines/six units. Only unpaid payment intents were created.
+- Code committed as `e67b2da` and pushed to `codex/product-template-lineup` (PR #4).
