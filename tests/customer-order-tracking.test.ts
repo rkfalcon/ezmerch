@@ -37,6 +37,7 @@ test('tracking projection protects supplier fields and generates private dedupli
  await db.exec(`create function private.test_legacy() returns trigger language plpgsql as $$begin return new;end$$;
  create trigger order_fulfillment_problem after update on orders for each row execute function private.test_legacy();`);
  await db.exec(readFileSync('supabase/migrations/20261210173939_customer_order_tracking.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20261210180032_customer_package_tracking.sql','utf8'));
  assert.equal((await db.query('select * from order_status_emails')).rows.length,0,'backfill must not send old-order emails');
  const token=(await db.query<{token:string}>('select token from order_tracking')).rows[0].token;assert.notEqual(token,id);
  await db.exec(`update order_tracking set status='in_production',revision=revision+1 where order_id='${id}';`);
@@ -48,6 +49,17 @@ test('tracking projection protects supplier fields and generates private dedupli
  await db.exec(`update orders set status='fulfillment_failed' where id='${id}';update orders set status='fulfilling' where id='${id}';`);
  emails=(await db.query<{email_payload:{text:string};event_key:string}>("select * from order_status_emails where kind='preparing'")).rows;
  assert.ok(emails.every(e=>e.email_payload.text.includes('resolved')));
+ // A shipping transition and later tracking update both reach every distinct recipient.
+ await db.exec(`update order_tracking set status='shipped',revision=revision+1 where order_id='${id}';`);
+ const packages=[{carrier:'UPS',trackingNumber:'1ZTEST',trackingUrl:'https://www.ups.com/track?tracknum=1ZTEST',status:'shipped'},{carrier:'USPS',trackingNumber:'940TEST',trackingUrl:'https://tools.usps.com/go/TrackConfirmAction?tLabels=940TEST',status:'tracking_available'}];
+ await db.query('update order_tracking set shipments=$1::jsonb,revision=revision+1 where order_id=$2',[JSON.stringify(packages),id]);
+ const trackingEmails=(await db.query<{email_payload:{text:string;subject:string}}>("select email_payload from order_status_emails where email_payload->>'subject' like 'Package tracking updated%' ")).rows;
+ assert.equal(trackingEmails.length,2,'owner/buyer same email receives one copy, plus admin');
+ for(const email of trackingEmails){assert.match(email.email_payload.text,/1ZTEST/);assert.match(email.email_payload.text,/940TEST/);assert.match(email.email_payload.text,/Track package: https:\/\/www.ups.com/);assert.match(email.email_payload.text,/awaiting shipment/);assert.doesNotMatch(email.email_payload.text,/Printful/);}
+ const emailCount=(await db.query('select * from order_status_emails')).rows.length;
+ await db.query('update order_tracking set shipments=$1::jsonb,checked_at=now() where order_id=$2',[JSON.stringify(packages),id]);
+ assert.equal((await db.query('select * from order_status_emails')).rows.length,emailCount,'unchanged poll does not email again');
+ assert.equal((await db.query("select * from order_status_history where update_type='tracking'")).rows.length,1);
  await db.exec(`update orders set status='refunded' where id='${id}';select * from claim_order_status_email();`);
  assert.equal((await db.query("select * from order_status_emails where email_status='pending' and kind<>'refunded'")).rows.length,0);
  await db.exec('set role authenticated');
