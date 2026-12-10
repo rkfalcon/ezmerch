@@ -262,6 +262,18 @@ export async function getShippingRates(data: {
 // Orders
 // ============================================================
 
+function orderExternalId(id: string): string {
+  // UUIDs are 36 characters with separators; Printful permits only 32.
+  // Remove separators, preserving every identity bit rather than truncating.
+  const externalId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+    ? id.replaceAll("-", "").toLowerCase()
+    : id;
+  if (!/^[a-zA-Z0-9_-]{1,32}$/.test(externalId)) {
+    throw new Error("Invalid Printful order reference");
+  }
+  return externalId;
+}
+
 export async function createOrder(data: {
   external_id: string;
   recipient: PrintfulRecipient;
@@ -273,7 +285,7 @@ export async function createOrder(data: {
   // Create as draft (not charged yet)
   return printfulFetch<PrintfulOrder>("/orders", {
     method: "POST",
-    body: JSON.stringify(data),
+    body: JSON.stringify({ ...data, external_id: orderExternalId(data.external_id) }),
   }, storeId);
 }
 
@@ -289,7 +301,8 @@ export async function getOrder(orderId: number): Promise<PrintfulOrder> {
 }
 
 export async function getOrderByExternalId(
-  externalId: string
+  externalId: string,
+  storeId?: string,
 ): Promise<PrintfulOrder> {
-  return printfulFetch<PrintfulOrder>(`/orders/@${externalId}`);
+  return printfulFetch<PrintfulOrder>(`/orders/@${orderExternalId(externalId)}`, {}, storeId);
 }
