@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getUserWithRole } from "@/lib/auth";
-import { createSyncProduct } from "@/lib/printful";
+import { connectManualProduct } from "@/lib/manual-product";
+import { readStock } from "@/lib/lineup/availability";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
@@ -15,7 +17,8 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json();
-  const { storeId, title, description, variants, designFileUrl } = body;
+  const { storeId, title, description, variants, designFileUrl, placement } =
+    body;
 
   // If store owner, verify they own the store
   if (!user.isAdmin) {
@@ -32,29 +35,26 @@ export async function POST(request: Request) {
   }
 
   try {
-    // Create sync product in Printful
-    const syncProduct = await createSyncProduct({
-      sync_product: { name: title },
-      sync_variants: variants.map(
-        (v: { variant_id: number; retail_price: string }) => ({
-          variant_id: v.variant_id,
-          retail_price: v.retail_price,
-          files: [{ url: designFileUrl, type: "default" }],
-        })
-      ),
+    const id = crypto.randomUUID();
+    const connected = await connectManualProduct({
+      id,
+      title,
+      variants,
+      designUrl: designFileUrl,
+      placement,
     });
-
-    // Save product in Supabase
-    const supabase = await createClient();
-    const { data: product, error } = await supabase
+    const stock = await readStock(connected.catalogProductId, connected.technique);
+    const { data: product, error } = await createAdminClient()
       .from("products")
       .insert({
+        id,
         store_id: storeId,
-        printful_sync_product_id: syncProduct.id,
         title,
         description,
-        variants: JSON.stringify(variants),
-        thumbnail_url: syncProduct.thumbnail_url,
+        variants: connected.variants,
+        printful_sync_product_id: connected.printful_sync_product_id,
+        supplier_stock: stock,
+        thumbnail_url: designFileUrl,
         published: false,
       })
       .select()

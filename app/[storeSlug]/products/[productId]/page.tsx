@@ -1,4 +1,5 @@
 "use client";
+import { fulfillmentReadyVariants } from "@/lib/product-fulfillment";
 import { ProductGallery } from "@/components/storefront/product-gallery";
 import { selectedGallery, type GalleryImage } from "@/lib/lineup/gallery";
 import { ProductShare } from "@/components/storefront/product-share";
@@ -69,7 +70,7 @@ export default function ProductDetailPage() {
             ? JSON.parse(data.variants)
             : data.variants;
         const variants = enabledVariants(
-          inStock(allVariants, data.supplier_stock),
+          inStock(fulfillmentReadyVariants(allVariants), data.supplier_stock),
           data.enabled_colors,
           data.global_enabled_colors,
         );

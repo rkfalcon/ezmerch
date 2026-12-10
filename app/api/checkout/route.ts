@@ -87,6 +87,7 @@ export async function POST(request: Request) {
     quantity: number;
     priceCents: number;
     printfulSyncVariantId: number;
+    fulfillmentTechnique?: string;
   }> = [];
 
   for (const item of items) {
@@ -143,6 +144,7 @@ export async function POST(request: Request) {
       quantity: item.quantity,
       priceCents,
       printfulSyncVariantId: variant.sync_variant_id ?? variant.variant_id,
+      fulfillmentTechnique: variant.fulfillment_technique,
     });
   }
 
@@ -169,6 +171,7 @@ export async function POST(request: Request) {
         variant: { in_stock: boolean };
         product: {
           is_discontinued: boolean;
+          title?: string;
           techniques?: { key: string; display_name: string; is_default: boolean }[];
         };
       }>(`/products/variant/${Number(item.variantKey)}`);
@@ -189,9 +192,9 @@ export async function POST(request: Request) {
         reference: `${item.productId}:${item.variantKey}:${taxItems.length}`,
         priceCents: item.priceCents,
         quantity: item.quantity,
-        taxCode: taxCodeForProduct(template?.category),
+        taxCode: taxCodeForProduct(template?.category, result.product.title),
       });
-      const technique = stockTechnique(template?.technique ?? "dtg", result.product);
+      const technique = stockTechnique(template?.technique ?? item.fulfillmentTechnique ?? "dtg", result.product);
       if (!technique) throw new Error("Missing technique");
       const availability = await client.request<
         import("@/lib/lineup/availability").StockRow

@@ -34,3 +34,7 @@ test('destination refunds reverse owner transfers and application fees; ordinary
  assert.deepEqual(refundParameters({id:'pi_a',transfer_data:{destination:'acct_owner'}}),{payment_intent:'pi_a',reverse_transfer:true,refund_application_fee:true});
  assert.deepEqual(refundParameters({id:'pi_b',transfer_data:null}),{payment_intent:'pi_b'});
 });
+test('manual products use their supplier catalog category for clothing tax treatment', () => {
+ assert.equal(taxCodeForProduct(null, 'Unisex Premium Quarter Zip Sweatshirt | Lane Seven LS14014'), 'txcd_30011000');
+ assert.equal(taxCodeForProduct(null, 'Stainless Steel Water Bottle'), 'txcd_99999999');
+});

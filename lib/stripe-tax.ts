@@ -1,3 +1,4 @@
+import { categorizeProduct } from './printful-categories';
 import type Stripe from 'stripe';
 
 const apparelCategories = new Set([
@@ -9,7 +10,8 @@ const apparelCategories = new Set([
  * Mixed categories (Kids & Baby, accessories) use tangible goods rather than
  * incorrectly granting every item a clothing exemption.
  */
-export function taxCodeForProduct(category: string | null | undefined): string {
+export function taxCodeForProduct(category: string | null | undefined, catalogTitle?: string): string {
+  category ??= catalogTitle ? categorizeProduct(catalogTitle) : null;
   if (apparelCategories.has(category ?? '')) return 'txcd_30011000';
   if (category === 'Hats & Beanies') return 'txcd_30060006';
   return 'txcd_99999999';

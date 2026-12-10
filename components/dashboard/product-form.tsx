@@ -42,7 +42,8 @@ interface ProductFormProps {
 }
 
 export function ProductForm({ storeId, returnPath }: ProductFormProps) {
-  const displayTitle = (title: string) => returnPath.startsWith("/dashboard/admin") ? title : productTitle(title);
+  const displayTitle = (title: string) =>
+    returnPath.startsWith("/dashboard/admin") ? title : productTitle(title);
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -57,11 +58,17 @@ export function ProductForm({ storeId, returnPath }: ProductFormProps) {
   const [variants, setVariants] = useState<Variant[]>([]);
   const [loadingCatalog, setLoadingCatalog] = useState(false);
   const [loadingVariants, setLoadingVariants] = useState(false);
+  const [placements, setPlacements] = useState<
+    { type: string; title: string }[]
+  >([]);
+  const [placement, setPlacement] = useState("");
   const [designUrl, setDesignUrl] = useState("");
   const [uploading, setUploading] = useState(false);
   const [designFileName, setDesignFileName] = useState<string | null>(null);
   const [loadingPrices, setLoadingPrices] = useState(false);
-  const [productPrices, setProductPrices] = useState<Record<number, { min: number; max: number }>>({});
+  const [productPrices, setProductPrices] = useState<
+    Record<number, { min: number; max: number }>
+  >({});
 
   // Group products by category
   const categorizedProducts = useMemo(() => {
@@ -101,10 +108,12 @@ export function ProductForm({ storeId, returnPath }: ProductFormProps) {
       const res = await fetch("/api/printful/catalog");
       const data = await res.json();
       if (Array.isArray(data)) {
-        const withCategories = data.map((p: { id: number; title: string; image: string }) => ({
-          ...p,
-          category: categorizeProduct(p.title),
-        }));
+        const withCategories = data.map(
+          (p: { id: number; title: string; image: string }) => ({
+            ...p,
+            category: categorizeProduct(p.title),
+          }),
+        );
         setCatalogProducts(withCategories);
       }
     } catch {
@@ -156,18 +165,33 @@ export function ProductForm({ storeId, returnPath }: ProductFormProps) {
       const res = await fetch(`/api/printful/catalog?productId=${productId}`);
       const data = await res.json();
       if (data.variants) {
+        const files = (data.product?.files ?? []).filter(
+          (f: { type: string }) =>
+            f.type !== "mockup" &&
+            !f.type.startsWith("label_"),
+        );
+        setPlacements(files);
+        setPlacement(files.find((f: {type:string})=>!f.type.startsWith("embroidery"))?.type ?? files[0]?.type ?? "");
         setVariants(
           data.variants
             .filter((v: { in_stock: boolean }) => v.in_stock)
             .slice(0, 20)
-            .map((v: { id: number; name: string; size: string; color: string; price: string }) => ({
-              variant_id: v.id,
-              name: v.name,
-              size: v.size,
-              color: v.color,
-              retail_price: "",
-              base_cost: v.price,
-            }))
+            .map(
+              (v: {
+                id: number;
+                name: string;
+                size: string;
+                color: string;
+                price: string;
+              }) => ({
+                variant_id: v.id,
+                name: v.name,
+                size: v.size,
+                color: v.color,
+                retail_price: "",
+                base_cost: v.price,
+              }),
+            ),
         );
       }
     } catch {
@@ -178,7 +202,7 @@ export function ProductForm({ storeId, returnPath }: ProductFormProps) {
 
   function updateVariantPrice(index: number, price: string) {
     setVariants((prev) =>
-      prev.map((v, i) => (i === index ? { ...v, retail_price: price } : v))
+      prev.map((v, i) => (i === index ? { ...v, retail_price: price } : v)),
     );
   }
 
@@ -192,13 +216,12 @@ export function ProductForm({ storeId, returnPath }: ProductFormProps) {
 
     const invalidVariants = variants.filter(
       (v) =>
-        v.retail_price &&
-        parseFloat(v.retail_price) <= parseFloat(v.base_cost)
+        v.retail_price && parseFloat(v.retail_price) <= parseFloat(v.base_cost),
     );
 
     if (invalidVariants.length > 0) {
       setError(
-        `Retail price must exceed the base cost for all variants. Check: ${invalidVariants.map((v) => v.name).join(", ")}`
+        `Retail price must exceed the base cost for all variants. Check: ${invalidVariants.map((v) => v.name).join(", ")}`,
       );
       setPending(false);
       return;
@@ -211,6 +234,7 @@ export function ProductForm({ storeId, returnPath }: ProductFormProps) {
       return;
     }
 
+    formData.set("placement", placement);
     formData.set("storeId", storeId);
     formData.set("variants", JSON.stringify(activeVariants));
 
@@ -243,7 +267,9 @@ export function ProductForm({ storeId, returnPath }: ProductFormProps) {
           {selectedProduct ? (
             <div className="flex items-center justify-between">
               <div>
-                <p className="font-medium">{displayTitle(selectedProduct.title)}</p>
+                <p className="font-medium">
+                  {displayTitle(selectedProduct.title)}
+                </p>
                 <p className="text-sm text-muted-foreground">
                   Catalog ID: {selectedProduct.id}
                 </p>
@@ -267,9 +293,7 @@ export function ProductForm({ storeId, returnPath }: ProductFormProps) {
               onClick={loadCatalog}
               disabled={loadingCatalog}
             >
-              {loadingCatalog
-                ? "Loading catalog..."
-                : "Browse Product Catalog"}
+              {loadingCatalog ? "Loading catalog..." : "Browse Product Catalog"}
             </Button>
           ) : selectedCategory ? (
             /* Show products in selected category */
@@ -289,7 +313,9 @@ export function ProductForm({ storeId, returnPath }: ProductFormProps) {
                 </Badge>
               </div>
               {loadingPrices && (
-                <p className="text-sm text-muted-foreground mb-3">Loading prices...</p>
+                <p className="text-sm text-muted-foreground mb-3">
+                  Loading prices...
+                </p>
               )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[500px] overflow-y-auto">
                 {sortedCategoryProducts.map((p) => {
@@ -313,7 +339,9 @@ export function ProductForm({ storeId, returnPath }: ProductFormProps) {
                         </div>
                       )}
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium truncate">{displayTitle(p.title)}</p>
+                        <p className="text-sm font-medium truncate">
+                          {displayTitle(p.title)}
+                        </p>
                         {price ? (
                           <p className="text-xs text-muted-foreground mt-0.5">
                             {price.min === price.max
@@ -347,7 +375,8 @@ export function ProductForm({ storeId, returnPath }: ProductFormProps) {
                   >
                     <p className="font-medium text-sm">{cat}</p>
                     <p className="text-xs text-muted-foreground mt-1">
-                      {categoryCounts[cat]} product{categoryCounts[cat] !== 1 ? "s" : ""}
+                      {categoryCounts[cat]} product
+                      {categoryCounts[cat] !== 1 ? "s" : ""}
                     </p>
                   </button>
                 ))}
@@ -357,13 +386,28 @@ export function ProductForm({ storeId, returnPath }: ProductFormProps) {
         </CardContent>
       </Card>
 
+      <div className="space-y-2">
+        <Label htmlFor="placement">Artwork placement</Label>
+        <select
+          id="placement"
+          value={placement}
+          onChange={(e) => setPlacement(e.target.value)}
+          required
+          className="w-full rounded-md border p-2"
+        >
+          <option value="">Select placement</option>
+          {placements.map((p) => (
+            <option key={p.type} value={p.type}>
+              {p.title} ({p.type.startsWith("embroidery") ? "Embroidery" : "Print"})
+            </option>
+          ))}
+        </select>
+      </div>
       {/* Section 2: Design File */}
       <Card>
         <CardHeader>
           <CardTitle>Design</CardTitle>
-          <CardDescription>
-            Upload your logo or design image
-          </CardDescription>
+          <CardDescription>Upload your logo or design image</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {designUrl ? (
@@ -500,7 +544,9 @@ export function ProductForm({ storeId, returnPath }: ProductFormProps) {
       <Card>
         <CardHeader>
           <CardTitle>Product Details</CardTitle>
-          <CardDescription>Name and description for the storefront</CardDescription>
+          <CardDescription>
+            Name and description for the storefront
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
@@ -530,8 +576,8 @@ export function ProductForm({ storeId, returnPath }: ProductFormProps) {
           <CardHeader>
             <CardTitle>Variants & Pricing</CardTitle>
             <CardDescription>
-              Set retail prices for each variant. Price must exceed the
-              base cost.
+              Set retail prices for each variant. Price must exceed the base
+              cost.
             </CardDescription>
           </CardHeader>
           <CardContent>

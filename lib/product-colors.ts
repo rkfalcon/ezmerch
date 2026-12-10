@@ -1,5 +1,6 @@
 export interface ColorVariant {
   artwork_pending?: boolean;
+  fulfillment_technique?: string;
   variant_id: number;
   name: string;
   size: string;

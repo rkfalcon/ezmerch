@@ -1,3 +1,4 @@
+import { fulfillmentReadyVariants } from "@/lib/product-fulfillment";
 import { productTitle } from "@/lib/product-title";
 import { inStock, type SupplierStock } from "@/lib/supplier-stock";
 import Link from "next/link";
@@ -34,7 +35,7 @@ export function ProductCard({ product, storeSlug }: ProductCardProps) {
       ? JSON.parse(product.variants)
       : product.variants;
   const variants = enabledVariants(
-    allVariants,
+    fulfillmentReadyVariants(allVariants),
     product.enabled_colors,
     product.global_enabled_colors,
   );

@@ -28,3 +28,8 @@ test('accepts numeric amounts returned by live fulfillment estimates', async () 
  assert.equal(dollarsToCents(1),100);
  assert.equal(dollarsToCents(0),0);
 });
+test('accepts cent amounts with provider floating-point noise, without accepting fractional cents', () => {
+ assert.equal(dollarsToCents(5.090000000000001),509);
+ assert.equal(dollarsToCents(7.6899999999999995),769);
+ assert.throws(()=>dollarsToCents(5.091));
+});

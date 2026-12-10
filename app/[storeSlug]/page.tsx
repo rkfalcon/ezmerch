@@ -1,3 +1,4 @@
+import { fulfillmentReadyVariants } from "@/lib/product-fulfillment";
 import { storefrontOrigin } from "@/lib/store-metadata";
 import { StoreBanner } from "@/components/storefront/store-banner";
 import { enabledVariants } from "@/lib/product-colors";
@@ -46,9 +47,9 @@ export default async function StorePage({
   const products = allProducts?.filter(
     (product) =>
       enabledVariants(
-        typeof product.variants === "string"
+        fulfillmentReadyVariants(typeof product.variants === "string"
           ? JSON.parse(product.variants)
-          : product.variants,
+          : product.variants),
         product.enabled_colors,
         product.global_enabled_colors,
       ).length > 0,
