@@ -16,6 +16,10 @@
     {
       "path": "/api/cron/invitations",
       "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/order-emails",
+      "schedule": "* * * * *"
     }
   ],
   "functions": {

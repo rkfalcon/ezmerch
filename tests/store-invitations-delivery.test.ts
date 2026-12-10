@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { deliverQueuedEmail } from "../lib/email/delivery";
 import type { createAdminClient } from "../lib/supabase/admin";
 
-for (const queue of ["invitation", "website"] as const)
+for (const queue of ["invitation", "website", "order"] as const)
   test(`${queue}: delivery retries an immutable message with the same idempotency key, then records provider acceptance`, async () => {
     const key = process.env.RESEND_API_KEY,
       from = process.env.NOTIFICATION_FROM_EMAIL;
@@ -57,7 +57,7 @@ for (const queue of ["invitation", "website"] as const)
       assert.deepEqual(
         keys,
         Array(2).fill(
-          queue === "invitation" ? "store-invite-inv-1" : "store-website-inv-1",
+          queue === "order" ? "order-status-inv-1" : queue === "invitation" ? "store-invite-inv-1" : "store-website-inv-1",
         ),
       );
       assert.equal(bodies[0], bodies[1]);

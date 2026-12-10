@@ -1,17 +1,17 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 export async function deliverQueuedEmail(
-  queue: "invitation" | "website",
+  queue: "invitation" | "website" | "order",
   id?: string,
   db = createAdminClient(),
   send = fetch,
 ) {
   const table =
-    queue === "invitation" ? "store_invitations" : "store_website_emails";
+    queue === "order" ? "order_status_emails" : queue === "invitation" ? "store_invitations" : "store_website_emails";
   const claim =
-    queue === "invitation"
+    queue === "order" ? "claim_order_status_email" : queue === "invitation"
       ? "claim_store_invitation_email"
       : "claim_store_website_email";
-  const prefix = queue === "invitation" ? "store-invite" : "store-website";
+  const prefix = queue === "order" ? "order-status" : queue === "invitation" ? "store-invite" : "store-website";
   const key = process.env.RESEND_API_KEY;
   const from = process.env.NOTIFICATION_FROM_EMAIL;
   if (!key || !from)
@@ -32,7 +32,7 @@ export async function deliverQueuedEmail(
         "Content-Type": "application/json",
         "Idempotency-Key": `${prefix}-${job.id}`,
       },
-      body: JSON.stringify(job.email_payload),
+      body: JSON.stringify(queue === "order" ? { ...job.email_payload, from } : job.email_payload),
       signal: AbortSignal.timeout(15000),
     });
     if (!response.ok)
