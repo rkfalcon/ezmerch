@@ -1,3 +1,5 @@
+import {storeFinancialOrders} from '@/lib/store-financial-orders';
+import {StoreFinancialSummary} from '@/components/dashboard/store-financial-summary';
 import { siteOrigin } from "@/lib/site";
 import { productDisplayImage } from "@/lib/product-colors";
 import { StoreBannerForm } from "@/components/dashboard/store-banner-form";
@@ -17,7 +19,6 @@ import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -65,26 +66,8 @@ export default async function AdminStoreDetailPage({
     .eq("store_id", storeId)
     .order("created_at", { ascending: false });
 
-  // Fetch orders
-  const { data: orders } = await createAdminClient()
-    .from("orders")
-    .select("id,created_at,customer_email,status,total_cents,subtotal_cents,platform_fee_cents,order_tracking(status)")
-    .eq("store_id", storeId)
-    .order("created_at", { ascending: false });
-
-  // Stats
-  const totalOrders = orders?.length ?? 0;
-  const pendingOrders =
-    orders?.filter((o) => ["paid", "fulfilling"].includes(o.status)).length ??
-    0;
-  const totalRevenue = orders?.reduce((sum, o) => sum + o.total_cents, 0) ?? 0;
-  const platformFees =
-    orders?.reduce((sum, o) => sum + o.platform_fee_cents, 0) ?? 0;
-  const ownerEarnings =
-    orders?.reduce(
-      (sum, o) => sum + (o.subtotal_cents - o.platform_fee_cents),
-      0,
-    ) ?? 0;
+  const orders=await storeFinancialOrders(storeId);
+  const totalOrders=orders.length;
 
   return (
     <div>
@@ -118,7 +101,6 @@ export default async function AdminStoreDetailPage({
         </div>
       )}
 
-      <LineupLogo adminView storeId={storeId} logoUrl={store.logo_url} />
       <Tabs defaultValue="overview">
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
@@ -131,41 +113,7 @@ export default async function AdminStoreDetailPage({
 
         {/* OVERVIEW TAB */}
         <TabsContent value="overview" className="mt-6">
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-6">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription>Total Orders</CardDescription>
-                <CardTitle className="text-3xl">{totalOrders}</CardTitle>
-              </CardHeader>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription>Pending</CardDescription>
-                <CardTitle className="text-3xl">{pendingOrders}</CardTitle>
-              </CardHeader>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription>Total Revenue</CardDescription>
-                <CardTitle className="text-3xl">
-                  ${(totalRevenue / 100).toFixed(2)}
-                </CardTitle>
-              </CardHeader>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription>Platform Retained</CardDescription>
-                <CardTitle className="text-3xl">
-                  ${(platformFees / 100).toFixed(2)}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-xs text-muted-foreground">
-                  Owner earnings: ${(ownerEarnings / 100).toFixed(2)}
-                </p>
-              </CardContent>
-            </Card>
-          </div>
+          <StoreFinancialSummary orders={orders}/>
 
           {store.claimed && (
             <Card>
@@ -194,6 +142,7 @@ export default async function AdminStoreDetailPage({
 
         {/* PRODUCTS TAB */}
         <TabsContent value="products" className="mt-6">
+          <LineupLogo adminView storeId={storeId} logoUrl={store.logo_url} />
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold">Products</h2>
             <Link href={`/dashboard/admin/stores/${storeId}/products/new`}>
