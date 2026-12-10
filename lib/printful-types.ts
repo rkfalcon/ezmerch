@@ -79,6 +79,12 @@ export interface PrintfulShippingRate {
 }
 
 export interface PrintfulOrder {
+  dashboard_url?: string;
+  error?: string | null;
+  needs_approval?: boolean;
+  not_synced?: boolean;
+  shipping_service_name?: string;
+  costs?: Record<string, string | number | null>;
   id: number;
   external_id: string;
   status: string;
@@ -103,6 +109,8 @@ export interface PrintfulRecipient {
 }
 
 export interface PrintfulOrderItem {
+  out_of_stock?: boolean;
+  discontinued?: boolean;
   id: number;
   external_id: string;
   variant_id: number;
@@ -114,6 +122,9 @@ export interface PrintfulOrderItem {
 }
 
 export interface PrintfulShipment {
+  status?: string;
+  delivered_at?: number | null;
+  items?: Array<{ item_id: number; quantity: number; picked?: number; printed?: number }>;
   id: number;
   carrier: string;
   service: string;

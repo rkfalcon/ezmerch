@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createOrder,confirmOrder,getOrderByExternalId} from '../lib/printful';
+import {createOrder,confirmOrder,getOrderByExternalId,getOrder} from '../lib/printful';
 import {POST as webhook} from '../app/api/webhooks/printful/route';
 test('order creation and confirmation both keep the payment account',async()=>{
  const oldFetch=globalThis.fetch;const oldEnv={...process.env};
@@ -47,4 +47,17 @@ test('order lookup uses the same compact reference and historical account; inval
    for(const id of ['a'.repeat(33),'bad/reference',''])await assert.rejects(getOrderByExternalId(id,'1'),/Invalid Printful order reference/);
    assert.equal(calls,1);
  }finally{globalThis.fetch=oldFetch;process.env=oldEnv;}
+});
+
+test('admin order reads use the recorded fulfillment account and bypass the cache',async()=>{
+ const oldFetch=globalThis.fetch;const oldEnv={...process.env};
+ Object.assign(process.env,{PRINTFUL_STORE_ID:'1',PRINTFUL_API_TOKEN:'old',PRINTFUL_NEXT_STORE_ID:'2',PRINTFUL_NEXT_API_TOKEN:'new',PRINTFUL_CONNECTION_SWITCH:'true'});
+ globalThis.fetch=async(url,init)=>{
+  assert.equal(String(url),'https://api.printful.com/orders/123');
+  assert.equal(new Headers(init?.headers).get('X-PF-Store-Id'),'1');
+  assert.equal(new Headers(init?.headers).get('Authorization'),'Bearer old');
+  assert.equal(init?.cache,'no-store');assert.ok(init?.signal);
+  return Response.json({result:{id:123,status:'pending'}});
+ };
+ try{assert.equal((await getOrder(123,'1')).status,'pending')}finally{globalThis.fetch=oldFetch;process.env=oldEnv}
 });

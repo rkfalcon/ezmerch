@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +16,7 @@ import { RetryFulfillmentButton } from "@/components/dashboard/retry-fulfillment
 const statusColors: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
   pending: "secondary",
   paid: "default",
-  fulfilling: "default",
+  fulfilling: "secondary",
   fulfillment_failed: "destructive",
   shipped: "outline",
   delivered: "outline",
@@ -49,7 +50,7 @@ export default async function AdminOrdersPage() {
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Total</TableHead>
               <TableHead className="text-right">Platform Retained</TableHead>
-              <TableHead>Actions</TableHead>
+              <TableHead>Available actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -77,7 +78,8 @@ export default async function AdminOrdersPage() {
                     ${(order.platform_fee_cents / 100).toFixed(2)}
                   </TableCell>
                   <TableCell>
-                    <div className="flex gap-1">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Link className="underline font-medium" href={`/dashboard/admin/orders/${order.id}`}>View order</Link>
                       {order.status !== "refunded" &&
                         order.stripe_payment_intent_id && (
                           <RefundButton orderId={order.id} />

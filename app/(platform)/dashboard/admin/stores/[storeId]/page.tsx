@@ -47,7 +47,7 @@ const statusColors: Record<
 > = {
   pending: "secondary",
   paid: "default",
-  fulfilling: "default",
+  fulfilling: "secondary",
   fulfillment_failed: "destructive",
   shipped: "outline",
   delivered: "outline",
@@ -298,7 +298,7 @@ export default async function AdminStoreDetailPage({
                   <TableHead className="text-right">Total</TableHead>
                   <TableHead className="text-right">Platform Retained</TableHead>
                   <TableHead className="text-right">Owner Earnings</TableHead>
-                  <TableHead>Actions</TableHead>
+                  <TableHead>Available actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -330,6 +330,7 @@ export default async function AdminStoreDetailPage({
                         ).toFixed(2)}
                       </TableCell>
                       <TableCell>
+                        <Link className="underline block" href={`/dashboard/admin/orders/${order.id}`}>View order</Link>
                         {order.status !== "refunded" &&
                           order.stripe_payment_intent_id && (
                             <RefundButton orderId={order.id} />

@@ -296,8 +296,8 @@ export async function confirmOrder(orderId: number, storeId?: string): Promise<P
   }, storeId);
 }
 
-export async function getOrder(orderId: number): Promise<PrintfulOrder> {
-  return printfulFetch<PrintfulOrder>(`/orders/${orderId}`);
+export async function getOrder(orderId: number, storeId?: string): Promise<PrintfulOrder> {
+  return printfulFetch<PrintfulOrder>(`/orders/${orderId}`, { cache: "no-store", signal: AbortSignal.timeout(15000) }, storeId);
 }
 
 export async function getOrderByExternalId(
