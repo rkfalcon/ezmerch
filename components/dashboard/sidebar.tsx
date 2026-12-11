@@ -1,5 +1,6 @@
 "use client";
 
+import { VeryMerchBrand } from "@/components/verymerch-brand";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -53,7 +54,7 @@ export function DashboardSidebar({ user }: { user: UserWithRole }) {
     <Sidebar>
       <SidebarHeader className="border-b px-4 py-3">
         <Link href="/dashboard" className="text-lg font-bold">
-          VeryMerch
+          <VeryMerchBrand />
         </Link>
         <p className="text-xs text-muted-foreground truncate">{user.email}</p>
       </SidebarHeader>

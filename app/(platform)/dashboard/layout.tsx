@@ -1,3 +1,4 @@
+import { VeryMerchBrand } from "@/components/verymerch-brand";
 import { StoreShareBar } from "@/components/dashboard/store-share-bar";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { selectActiveStore } from "@/app/actions/active-store";
@@ -41,7 +42,7 @@ export default async function DashboardLayout({
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mr-2 h-4" />
           <span className="text-sm font-medium text-muted-foreground">
-            VeryMerch
+            <VeryMerchBrand compact />
           </span>
           {(ownedStores?.length ?? 0) > 1 && (
             <form
