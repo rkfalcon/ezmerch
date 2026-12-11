@@ -28,18 +28,18 @@ export default async function HomePage() {
     <div className="min-h-screen">
       {/* Navbar */}
       <header className="border-b bg-card">
-        <div className="container mx-auto flex h-16 items-center justify-between px-4">
-          <Link href="/" className="text-lg sm:text-2xl font-extrabold tracking-tight">
+        <div className="container mx-auto flex h-16 items-center justify-between px-3 sm:px-4">
+          <Link href="/" className="text-2xl font-extrabold tracking-tight">
             <VeryMerchBrand />
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1 sm:gap-3">
             <Link href="/login">
-              <Button variant="ghost" size="sm">
+              <Button variant="ghost" size="sm" className="px-1 sm:px-3">
                 Log in
               </Button>
             </Link>
             <Link href="/signup">
-              <Button size="sm">Sign up</Button>
+              <Button size="sm" className="px-1 sm:px-3">Sign up</Button>
             </Link>
           </div>
         </div>
