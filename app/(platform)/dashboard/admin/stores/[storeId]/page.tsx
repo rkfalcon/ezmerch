@@ -1,7 +1,11 @@
+import {storeFinancialOrders} from '@/lib/store-financial-orders';
+import {StoreFinancialSummary} from '@/components/dashboard/store-financial-summary';
+import { siteOrigin } from "@/lib/site";
 import { productDisplayImage } from "@/lib/product-colors";
 import { StoreBannerForm } from "@/components/dashboard/store-banner-form";
 import {
   StoreProductColorPills,
+  StoreProductColorCount,
   storeProductEnabled,
   enabledProductClass,
   disabledProductClass,
@@ -15,7 +19,6 @@ import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -29,26 +32,15 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StoreForm } from "@/components/dashboard/store-form";
-import { ClaimLinkCard } from "@/components/dashboard/claim-link-card";
+import { StoreInvitation } from "@/components/dashboard/store-invitation";
+import { toInvitationStore } from "@/lib/invitations/email";
+import { invitationTemplate } from "@/lib/invitations/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { ProductPublishToggle } from "@/components/dashboard/product-publish-toggle";
-import { RefundButton } from "@/components/dashboard/refund-button";
+import { StoreOrderList } from "@/components/dashboard/store-order-list";
 import { LineupLogo } from "@/components/dashboard/lineup-logo";
 import { LineupProductPrice } from "@/components/dashboard/lineup-product-price";
 import { ProductColorPreview } from "@/components/dashboard/product-color-preview";
-
-const statusColors: Record<
-  string,
-  "default" | "secondary" | "outline" | "destructive"
-> = {
-  pending: "secondary",
-  paid: "default",
-  fulfilling: "default",
-  fulfillment_failed: "destructive",
-  shipped: "outline",
-  delivered: "outline",
-  failed: "destructive",
-  refunded: "secondary",
-};
 
 export default async function AdminStoreDetailPage({
   params,
@@ -74,26 +66,8 @@ export default async function AdminStoreDetailPage({
     .eq("store_id", storeId)
     .order("created_at", { ascending: false });
 
-  // Fetch orders
-  const { data: orders } = await supabase
-    .from("orders")
-    .select("*")
-    .eq("store_id", storeId)
-    .order("created_at", { ascending: false });
-
-  // Stats
-  const totalOrders = orders?.length ?? 0;
-  const pendingOrders =
-    orders?.filter((o) => ["paid", "fulfilling"].includes(o.status)).length ??
-    0;
-  const totalRevenue = orders?.reduce((sum, o) => sum + o.total_cents, 0) ?? 0;
-  const platformFees =
-    orders?.reduce((sum, o) => sum + o.platform_fee_cents, 0) ?? 0;
-  const ownerEarnings =
-    orders?.reduce(
-      (sum, o) => sum + (o.subtotal_cents - o.platform_fee_cents),
-      0,
-    ) ?? 0;
+  const orders=await storeFinancialOrders(storeId);
+  const totalOrders=orders.length;
 
   return (
     <div>
@@ -101,7 +75,7 @@ export default async function AdminStoreDetailPage({
         <div>
           <h1 className="text-2xl font-bold">{store.name}</h1>
           <p className="text-muted-foreground font-mono text-sm">
-            ezmerch.store/{store.slug}
+            verymerch.com/{store.slug}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -121,13 +95,12 @@ export default async function AdminStoreDetailPage({
         </div>
       </div>
 
-      {!store.claimed && store.claim_token && (
+      {!store.claimed && (
         <div className="mb-6">
-          <ClaimLinkCard storeId={store.id} claimToken={store.claim_token} />
+          <StoreInvitation storeId={store.id} store={toInvitationStore(store, products ?? [])} template={await invitationTemplate()} origin={siteOrigin} invitations={(await createAdminClient().from("store_invitations").select("id,recipient_email,created_at,expires_at,sent_at,email_status,accepted_at,revoked_at,last_error").eq("store_id", store.id).order("created_at", {ascending:false}).limit(10)).data ?? []} />
         </div>
       )}
 
-      <LineupLogo storeId={storeId} logoUrl={store.logo_url} />
       <Tabs defaultValue="overview">
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
@@ -140,41 +113,7 @@ export default async function AdminStoreDetailPage({
 
         {/* OVERVIEW TAB */}
         <TabsContent value="overview" className="mt-6">
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-6">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription>Total Orders</CardDescription>
-                <CardTitle className="text-3xl">{totalOrders}</CardTitle>
-              </CardHeader>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription>Pending</CardDescription>
-                <CardTitle className="text-3xl">{pendingOrders}</CardTitle>
-              </CardHeader>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription>Total Revenue</CardDescription>
-                <CardTitle className="text-3xl">
-                  ${(totalRevenue / 100).toFixed(2)}
-                </CardTitle>
-              </CardHeader>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription>Platform Fees</CardDescription>
-                <CardTitle className="text-3xl">
-                  ${(platformFees / 100).toFixed(2)}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-xs text-muted-foreground">
-                  Owner earnings: ${(ownerEarnings / 100).toFixed(2)}
-                </p>
-              </CardContent>
-            </Card>
-          </div>
+          <StoreFinancialSummary orders={orders}/>
 
           {store.claimed && (
             <Card>
@@ -203,6 +142,7 @@ export default async function AdminStoreDetailPage({
 
         {/* PRODUCTS TAB */}
         <TabsContent value="products" className="mt-6">
+          <LineupLogo adminView storeId={storeId} logoUrl={store.logo_url} />
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold">Products</h2>
             <Link href={`/dashboard/admin/stores/${storeId}/products/new`}>
@@ -214,7 +154,7 @@ export default async function AdminStoreDetailPage({
               <TableHeader>
                 <TableRow>
                   <TableHead>Title</TableHead>
-                  <TableHead>Variants</TableHead>
+                  <TableHead>Available colors</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Created</TableHead>
                 </TableRow>
@@ -222,9 +162,6 @@ export default async function AdminStoreDetailPage({
               <TableBody>
                 {products && products.length > 0 ? (
                   products.map((product) => {
-                    const variantCount = Array.isArray(product.variants)
-                      ? product.variants.length
-                      : 0;
                     return (
                       <TableRow
                         key={product.id}
@@ -254,7 +191,7 @@ export default async function AdminStoreDetailPage({
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell>{variantCount} variants</TableCell>
+                        <TableCell><StoreProductColorCount product={product} /></TableCell>
                         <TableCell>
                           <ProductPublishToggle
                             productId={product.id}
@@ -285,69 +222,7 @@ export default async function AdminStoreDetailPage({
 
         {/* ORDERS TAB */}
         <TabsContent value="orders" className="mt-6">
-          <h2 className="text-lg font-semibold mb-4">Orders</h2>
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Customer</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Total</TableHead>
-                  <TableHead className="text-right">Platform Fee</TableHead>
-                  <TableHead className="text-right">Owner Earnings</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {orders && orders.length > 0 ? (
-                  orders.map((order) => (
-                    <TableRow key={order.id}>
-                      <TableCell>
-                        {new Date(order.created_at).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell>{order.customer_email}</TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={statusColors[order.status] ?? "secondary"}
-                        >
-                          {order.status.replace("_", " ")}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        ${(order.total_cents / 100).toFixed(2)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        ${(order.platform_fee_cents / 100).toFixed(2)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        $
-                        {(
-                          (order.subtotal_cents - order.platform_fee_cents) /
-                          100
-                        ).toFixed(2)}
-                      </TableCell>
-                      <TableCell>
-                        {order.status !== "refunded" &&
-                          order.stripe_payment_intent_id && (
-                            <RefundButton orderId={order.id} />
-                          )}
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell
-                      colSpan={7}
-                      className="text-center py-8 text-muted-foreground"
-                    >
-                      No orders yet.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
+          <StoreOrderList orders={orders} basePath={`/dashboard/admin/stores/${storeId}/orders`}/>
         </TabsContent>
 
         {/* SETTINGS TAB */}

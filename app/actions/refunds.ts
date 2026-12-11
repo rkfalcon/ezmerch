@@ -1,17 +1,18 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getUserWithRole } from "@/lib/auth";
+import { refundParameters } from "@/lib/stripe-refunds";
 import { stripe } from "@/lib/stripe";
 import { revalidatePath } from "next/cache";
 
 export async function issueRefund(orderId: string) {
   const user = await getUserWithRole();
-  if (!user) {
+  if (!user?.isAdmin) {
     return { error: "Unauthorized" };
   }
 
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   // Fetch the order
   const { data: order } = await supabase
@@ -24,19 +25,6 @@ export async function issueRefund(orderId: string) {
     return { error: "Order not found" };
   }
 
-  // Authorization: admin can refund any order, store owner only their store's orders
-  if (!user.isAdmin) {
-    const { data: store } = await supabase
-      .from("stores")
-      .select("owner_id")
-      .eq("id", order.store_id)
-      .single();
-
-    if (!store || store.owner_id !== user.id) {
-      return { error: "Forbidden" };
-    }
-  }
-
   if (order.status === "refunded") {
     return { error: "Order has already been refunded" };
   }
@@ -46,10 +34,13 @@ export async function issueRefund(orderId: string) {
   }
 
   try {
-    await stripe.refunds.create({
-      payment_intent: order.stripe_payment_intent_id,
-      refund_application_fee: true,
+    const payment = await stripe.paymentIntents.retrieve(order.stripe_payment_intent_id);
+    // Stripe also reverses tax recorded through the linked tax calculation.
+    const refund = await stripe.refunds.create(refundParameters(payment), {
+      idempotencyKey: `ezmerch-full-refund-${order.id}`,
     });
+    if (refund.status !== "succeeded")
+      return { error: "The refund is pending. Its status will update when Stripe confirms it." };
 
     await supabase
       .from("orders")

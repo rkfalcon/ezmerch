@@ -1,3 +1,5 @@
+import {storeFinancialOrders} from '@/lib/store-financial-orders';
+import {StoreFinancialSummary} from '@/components/dashboard/store-financial-summary';
 import { redirect } from "next/navigation";
 import { requireStoreOwner } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -6,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
-  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
@@ -20,27 +21,14 @@ export default async function StoreOverviewPage() {
     .from("stores")
     .select("*")
     .eq("owner_id", user.id)
+    .eq("id", user.storeId)
     .order("created_at")
     .limit(1)
     .maybeSingle();
   if (!store || (store.onboarding_started_at && !store.selling_enabled))
     redirect("/dashboard/onboarding");
 
-  // Fetch order stats
-  const { data: orders } = await supabase
-    .from("orders")
-    .select("subtotal_cents, platform_fee_cents, status")
-    .eq("store_id", store.id);
-
-  const totalOrders = orders?.length ?? 0;
-  const pendingOrders =
-    orders?.filter((o) => ["paid", "fulfilling"].includes(o.status)).length ??
-    0;
-  const totalRevenue =
-    orders?.reduce(
-      (sum, o) => sum + (o.subtotal_cents - o.platform_fee_cents),
-      0,
-    ) ?? 0;
+  const orders=await storeFinancialOrders(store.id);
 
   return (
     <div>
@@ -48,7 +36,7 @@ export default async function StoreOverviewPage() {
         <div>
           <h1 className="text-2xl font-bold">{store?.name}</h1>
           <p className="text-muted-foreground font-mono text-sm">
-            ezmerch.store/{store?.slug}
+            verymerch.com/{store?.slug}
           </p>
         </div>
         {store?.stripe_account_id ? (
@@ -62,33 +50,8 @@ export default async function StoreOverviewPage() {
         )}
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3 mb-8">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Total Orders</CardDescription>
-            <CardTitle className="text-3xl">{totalOrders}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Pending Orders</CardDescription>
-            <CardTitle className="text-3xl">{pendingOrders}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Your Earnings</CardDescription>
-            <CardTitle className="text-3xl">
-              ${(totalRevenue / 100).toFixed(2)}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-muted-foreground">
-              60% of product subtotals
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+      <StoreFinancialSummary orders={orders}/>
+      <Link className="inline-block underline mb-6" href="/dashboard/store/earnings">View earnings, transfers and payout setup</Link>
 
       <div className="grid gap-4 md:grid-cols-2">
         <Link href="/dashboard/store/products">

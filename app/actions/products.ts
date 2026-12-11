@@ -4,6 +4,9 @@ import { createClient } from "@/lib/supabase/server";
 import { getUserWithRole } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { connectManualProduct } from "@/lib/manual-product";
+import { readStock } from "@/lib/lineup/availability";
+import { fulfillmentReadyVariants } from "@/lib/product-fulfillment";
 import { lineupStoreAccess } from "@/lib/lineup/access";
 
 export async function createProduct(formData: FormData) {
@@ -19,7 +22,7 @@ export async function createProduct(formData: FormData) {
   const description = formData.get("description") as string;
   const variantsJson = formData.get("variants") as string;
   const designFileUrl = formData.get("designFileUrl") as string;
-  const printfulSyncProductId = formData.get("printfulSyncProductId");
+  const placement = String(formData.get("placement") ?? "");
 
   // Verify store ownership for non-admins
   if (!user.isAdmin) {
@@ -34,19 +37,38 @@ export async function createProduct(formData: FormData) {
     }
   }
 
-  const variants = variantsJson ? JSON.parse(variantsJson) : [];
+  let connected;
+  let stock;
+  const id = crypto.randomUUID();
+  try {
+    connected = await connectManualProduct({
+      id,
+      title,
+      designUrl: designFileUrl,
+      placement,
+      variants: variantsJson ? JSON.parse(variantsJson) : [],
+    });
+    stock = await readStock(connected.catalogProductId, connected.technique);
+  } catch (error) {
+    return {
+      error:
+        error instanceof Error
+          ? error.message
+          : "Could not connect this product to fulfillment.",
+    };
+  }
 
-  const { data, error } = await supabase
+  const { data, error } = await createAdminClient()
     .from("products")
     .insert({
+      id,
       store_id: storeId,
       title,
       description,
-      variants,
+      variants: connected.variants,
+      supplier_stock: stock,
       thumbnail_url: designFileUrl || null,
-      printful_sync_product_id: printfulSyncProductId
-        ? parseInt(printfulSyncProductId as string, 10)
-        : null,
+      printful_sync_product_id: connected.printful_sync_product_id,
       published: false,
     })
     .select()
@@ -87,6 +109,20 @@ export async function updateProduct(productId: string, formData: FormData) {
     }
   }
 
+  if (published) {
+    const { data: existing } = await supabase
+      .from("products")
+      .select("variants")
+      .eq("id", productId)
+      .single();
+    const variants = variantsJson
+      ? JSON.parse(variantsJson)
+      : existing?.variants;
+    const parsed =
+      typeof variants === "string" ? JSON.parse(variants) : variants;
+    if (!Array.isArray(parsed) || !fulfillmentReadyVariants(parsed).length)
+      return { error: "Connect fulfillment variants before publishing." };
+  }
   const updates: Record<string, unknown> = { title, description, published };
   if (variantsJson) {
     updates.variants = JSON.parse(variantsJson);
@@ -126,14 +162,17 @@ export async function toggleProductPublished(
     const { store } = await lineupStoreAccess(product.store_id);
     if (published && !product.global_active)
       return { error: "This product is disabled globally by the admin" };
+    const variants = typeof product.variants === "string" ? JSON.parse(product.variants) : product.variants;
     if (
       published &&
-      product.template_id &&
       (!product.thumbnail_url ||
-        !Array.isArray(product.variants) ||
-        !product.variants.length)
+        !Array.isArray(variants) ||
+        !fulfillmentReadyVariants(variants).length)
     )
-      return { error: "This product is not ready to publish" };
+      return {
+        error:
+          "Fulfillment setup incomplete. Connect product variants before publishing.",
+      };
     const { error } = await supabase
       .from("products")
       .update({ published })
