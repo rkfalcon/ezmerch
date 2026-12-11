@@ -1,4 +1,6 @@
 "use client";
+
+import { RETURN_POLICY } from "@/lib/return-policy";
 import { fulfillmentReadyVariants } from "@/lib/product-fulfillment";
 import { ProductGallery } from "@/components/storefront/product-gallery";
 import { selectedGallery, type GalleryImage } from "@/lib/lineup/gallery";
@@ -242,8 +244,7 @@ export default function ProductDetailPage() {
           )}
 
           <p className="mt-4 text-xs font-bold">
-            Print-on-demand items cannot be returned or exchanged. Refunds only
-            for defective or damaged items.
+            {RETURN_POLICY}
           </p>
         </div>
       </div>

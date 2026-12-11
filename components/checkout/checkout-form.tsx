@@ -1,4 +1,5 @@
 "use client";
+import { ReturnPolicyNotice } from "@/components/return-policy-notice";
 
 import { useState } from "react";
 import {
@@ -88,6 +89,8 @@ export function CheckoutForm({ orderTotals, onSuccess }: CheckoutFormProps) {
       )}
 
       <PaymentElement />
+
+      <ReturnPolicyNotice />
 
       <Button
         type="submit"

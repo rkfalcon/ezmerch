@@ -1,3 +1,4 @@
+import { ReturnPolicyNotice } from "@/components/return-policy-notice";
 import { VeryMerchBrand } from "@/components/verymerch-brand";
 import { StoreShareBar } from "@/components/dashboard/store-share-bar";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -78,6 +79,9 @@ export default async function DashboardLayout({
             <div className="mb-6">
               <StoreShareBar store={activeStore} />
             </div>
+          )}
+          {(user.isStoreOwner || user.isAdmin) && (
+            <div className="mb-6"><ReturnPolicyNotice /></div>
           )}
           {children}
         </main>

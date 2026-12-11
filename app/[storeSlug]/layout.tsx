@@ -1,3 +1,5 @@
+
+import { RETURN_POLICY } from "@/lib/return-policy";
 import { cache } from "react";
 import { storeMetadata } from "@/lib/store-metadata";
 import { createClient } from "@/lib/supabase/server";
@@ -53,8 +55,7 @@ export default async function StoreLayout({
           <footer className="border-t py-6 text-center text-sm text-muted-foreground">
             <p>Powered by VeryMerch</p>
             <p className="mt-1 text-xs">
-              Print-on-demand items cannot be returned or exchanged. Refunds
-              only for defective or damaged items.
+              {RETURN_POLICY}
             </p>
           </footer>
         </div>
