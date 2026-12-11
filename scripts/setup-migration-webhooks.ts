@@ -17,7 +17,7 @@ async function main(){
  const r=spawnSync('/Users/kelly/Library/pnpm/vercel',['env','add',name,'production','--force','--yes','--scope','9i9e'],{input:value,encoding:'utf8'});if(r.status!==0)throw Error('Environment update failed: '+name);console.log(name+' configured');
  }
  if(process.argv.includes('--orders'))for(const prefix of ['PRINTFUL','PRINTFUL_NEXT']){
- await req(prefix,'/webhooks',{url:`https://www.verymerch.com/api/webhooks/printful?token=${secrets.order}`,types:['package_shipped','order_failed','order_canceled']});console.log(prefix+' order webhooks configured');
+ await req(prefix,'/webhooks',{url:`https://www.verymerch.com/api/webhooks/printful?token=${secrets.order}`,types:['package_shipped','order_failed','order_canceled','order_put_hold_approval']});console.log(prefix+' order webhooks configured');
  }
 }
 main().catch(e=>{console.error(e.message);process.exitCode=1;});

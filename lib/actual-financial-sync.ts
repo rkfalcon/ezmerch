@@ -24,7 +24,7 @@ export async function syncActualFinancials(limit=10,deps?:{db:ReturnType<typeof 
    if(!account)throw new Error('Printful account unavailable.');
    const supplier=await getSupplier(order.printful_order_id,account);
    patch.printful_status=supplier.status;
-   if(!['pending','inprocess','partial','fulfilled'].includes(supplier.status))throw new Error('Printful billing requires review for this order status.');
+   if(!['pending','inprocess','partial','fulfilled','onhold'].includes(supplier.status))throw new Error('Printful billing requires review for this order status.');
    if(supplier.costs?.currency!=='USD')throw new Error('Printful currency requires review.');
    const total=dollarsToCents(supplier.costs.total);
    if(total===null)throw new Error('Printful has not returned its full order total.');

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import type { PrintfulWebhookEvent } from "@/lib/printful-types";
+import { recordDesignApprovalHold } from "@/lib/design-approval-hold";
 
 function getAdminClient() {
   return createClient(
@@ -19,6 +20,11 @@ export async function POST(request: Request) {
   const supabase = getAdminClient();
 
   switch (body.type) {
+    case "order_put_hold_approval": {
+      if (!body.data.order?.id) return NextResponse.json({error:"Missing order"},{status:400});
+      await recordDesignApprovalHold(body.data.order.id, String(body.store), supabase);
+      break;
+    }
     case "package_shipped": {
       const order = body.data.order;
       const shipment = body.data.shipment;

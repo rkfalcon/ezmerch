@@ -11,6 +11,9 @@ test('customer status mapping never exposes supplier statuses and respects refun
  assert.equal(publicOrderStatus('refunded',o),'refunded');
  assert.equal(publicOrderStatus('fulfilling',{...o,status:'inprocess'}),'in_production');
  assert.equal(publicOrderStatus('fulfilling',{...o,status:'onhold'}),'on_hold');
+ assert.equal(publicOrderStatus('fulfilling',{...o,status:'onhold',needs_approval:true}),'awaiting_design_approval');
+ assert.equal(publicOrderStatus('fulfilling',{...o,status:'onhold'},'awaiting_design_approval'),'awaiting_design_approval');
+ assert.equal(publicOrderStatus('fulfilling',o,'awaiting_design_approval'),'preparing');
  assert.equal(publicOrderStatus('fulfilling',{...o,status:'future'},'in_production'),'in_production');
  const shipments=[{shipped_at:1,delivered_at:2},{shipped_at:null,delivered_at:null}] as unknown as PrintfulOrder['shipments'];
  assert.equal(publicOrderStatus('fulfilling',{...o,status:'fulfilled',shipments}),'partially_shipped');
@@ -38,6 +41,7 @@ test('tracking projection protects supplier fields and generates private dedupli
  create trigger order_fulfillment_problem after update on orders for each row execute function private.test_legacy();`);
  await db.exec(readFileSync('supabase/migrations/20261210173939_customer_order_tracking.sql','utf8'));
  await db.exec(readFileSync('supabase/migrations/20261210180032_customer_package_tracking.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20261211161209_admin_design_approval_holds.sql','utf8'));
  assert.equal((await db.query('select * from order_status_emails')).rows.length,0,'backfill must not send old-order emails');
  const token=(await db.query<{token:string}>('select token from order_tracking')).rows[0].token;assert.notEqual(token,id);
  await db.exec(`update order_tracking set status='in_production',revision=revision+1 where order_id='${id}';`);
@@ -48,7 +52,13 @@ test('tracking projection protects supplier fields and generates private dedupli
  assert.equal((await db.query('select * from order_status_emails')).rows.length,2);
  await db.exec(`update orders set status='fulfillment_failed' where id='${id}';update orders set status='fulfilling' where id='${id}';`);
  emails=(await db.query<{email_payload:{text:string};event_key:string}>("select * from order_status_emails where kind='preparing'")).rows;
- assert.ok(emails.every(e=>e.email_payload.text.includes('resolved')));
+ assert.ok(emails.every(e=>!e.email_payload.text.includes('resolved')));
+ await db.exec(`update order_tracking set status='awaiting_design_approval',revision=revision+1 where order_id='${id}';`);
+ const internal=(await db.query<{recipient_email:string;email_payload:{text:string}}>("select * from order_status_emails where kind in ('needs_attention','awaiting_design_approval')")).rows;
+ assert.equal(internal.length,2);assert.ok(internal.every(e=>e.recipient_email==='admin@example.com'&&e.email_payload.text.includes('/dashboard/admin/orders/')));
+ assert.equal((await db.query("select * from notifications where title='Awaiting design approval' and recipient_id<>2")).rows.length,0);
+ await db.exec(`select enqueue_order_status_emails('${id}','awaiting_design_approval');`);
+ assert.equal((await db.query("select * from order_status_emails where kind='awaiting_design_approval'")).rows.length,1);
  // A shipping transition and later tracking update both reach every distinct recipient.
  await db.exec(`update order_tracking set status='shipped',revision=revision+1 where order_id='${id}';`);
  const packages=[{carrier:'UPS',trackingNumber:'1ZTEST',trackingUrl:'https://www.ups.com/track?tracknum=1ZTEST',status:'shipped'},{carrier:'USPS',trackingNumber:'940TEST',trackingUrl:'https://tools.usps.com/go/TrackConfirmAction?tLabels=940TEST',status:'tracking_available'}];

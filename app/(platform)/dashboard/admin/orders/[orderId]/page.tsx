@@ -1,3 +1,4 @@
+import { customerStatusLabels, publicOrderStatus } from '@/lib/customer-order-status';
 import { createAdminClient } from "@/lib/supabase/admin";
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -16,7 +17,7 @@ export default async function AdminOrderPage({params}:{params:Promise<{orderId:s
   await requireAdmin();
   const {orderId}=await params;
   if(!/^[0-9a-f-]{36}$/i.test(orderId)) notFound();
-  const {data:order,error}=await createAdminClient().from('orders').select('*,stores(name),order_items(*,products(title))').eq('id',orderId).single();
+  const {data:order,error}=await createAdminClient().from('orders').select('*,stores(name),order_tracking(status),order_items(*,products(title))').eq('id',orderId).single();
   if(error || !order) notFound();
   let supplier:PrintfulOrder|null=null;
   let supplierError:string|null=null;
@@ -26,6 +27,8 @@ export default async function AdminOrderPage({params}:{params:Promise<{orderId:s
     else try { supplier=await getOrder(order.printful_order_id,account); }
     catch { supplierError='Printful could not be reached. Refresh to try again. The order has not been changed.'; }
   }
+  const status=supplier?publicOrderStatus(order.status,supplier,order.order_tracking?.status):order.order_tracking?.status;
+  const designApproval=status==='awaiting_design_approval';
   const checkedAt=new Date().toLocaleString('en-US',{timeZone:'America/New_York'});
   const dashboardUrl=safeExternalUrl(supplier?.dashboard_url);
   const costs=supplier?.costs;
@@ -41,7 +44,7 @@ export default async function AdminOrderPage({params}:{params:Promise<{orderId:s
     <AdminOrderActualProfit orderId={order.id}/>
     <div className="grid gap-4 md:grid-cols-2">
       <section className={section}><h2 className="font-semibold">VeryMerch order</h2>
-        <p>Status: <strong>{order.status.replaceAll('_',' ')}</strong></p>
+        <p>Status: <strong>{customerStatusLabels[status]??order.status.replaceAll('_',' ')}</strong></p>
         <p className="break-all">Customer: {order.customer_email}</p>
         <p>Placed: {new Date(order.created_at).toLocaleString('en-US',{timeZone:'America/New_York'})} ET</p>
         <p>Customer total: <strong>{money(order.total_cents)}</strong></p>
@@ -51,10 +54,10 @@ export default async function AdminOrderPage({params}:{params:Promise<{orderId:s
       <section className={section}><h2 className="font-semibold">Printful fulfillment</h2>
         <p>Printful order: <strong>{order.printful_order_id ?? 'Not submitted'}</strong></p>
         {supplier && <>
-          <p>Status: <strong>{supplierStatusLabel(supplier.status)}</strong> <span className="text-xs text-muted-foreground">({supplier.status})</span></p>
+          <p>Status: <strong>{designApproval?'Awaiting design approval':supplierStatusLabel(supplier.status)}</strong> <span className="text-xs text-muted-foreground">({supplier.status})</span></p>
           <p className="text-xs text-muted-foreground">Live check: {checkedAt} ET · Updated by Printful: {date(supplier.updated)}</p>
           {supplier.error && <p className="text-destructive">{supplier.error}</p>}
-          {supplier.needs_approval && <p className="text-destructive">Printful requires approval.</p>}
+          {designApproval && <p className="text-destructive">Admin action required: review the design proof or requested revisions in Printful. Only admins receive alerts about this issue.</p>}
           {supplier.not_synced && <p className="text-destructive">Printful reports unsynced items.</p>}
           {dashboardUrl && <a className="underline" href={dashboardUrl} target="_blank" rel="noopener noreferrer">Open this order in Printful ↗</a>}
         </>}

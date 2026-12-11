@@ -34,7 +34,7 @@ test('financial sync uses provider fees and full refund iteration; unavailable d
  const query={select(){return query},order(){return query},async limit(){return {data:[{order_id:'o',orders:{stripe_payment_intent_id:'pi_test',printful_order_id:1,printful_store_id:'s',tax_cents:0}}],error:null}},update(p:Record<string,unknown>){saved.push(p);return {eq:async()=>({error:null})}}};
  const transaction={amount:21819,net:21156,fee:663,currency:'usd'};
  const client={paymentIntents:{retrieve:async()=>({latest_charge:{id:'ch',paid:true,captured:true,currency:'usd',amount:21819,amount_refunded:1000,livemode:true,balance_transaction:transaction}})},refunds:{async *list(){yield {status:'succeeded',amount:1000,balance_transaction:{amount:-1000,fee:0,net:-1000,currency:'usd'}}}},disputes:{list:async()=>({data:[]})}};
- const deps={db:{from:()=>query},client,supplier:async()=>({status:'pending',costs:{currency:'USD',total:'154.34',digitization:'6.50'}})} as unknown as NonNullable<Parameters<typeof syncActualFinancials>[1]>;
+ const deps={db:{from:()=>query},client,supplier:async()=>({status:'onhold',costs:{currency:'USD',total:'154.34',digitization:'6.50'}})} as unknown as NonNullable<Parameters<typeof syncActualFinancials>[1]>;
  await syncActualFinancials(1,deps);assert.equal(saved[0].stripe_fee_cents,663);assert.equal(saved[0].stripe_net_cents,20156);assert.equal(saved[0].printful_total_cents,15434);assert.equal(saved[0].stripe_error,null);
  client.paymentIntents.retrieve=async()=>{throw new Error('Provider error with secrets')};
  await syncActualFinancials(1,deps);assert.equal(saved[1].stripe_error,'Stripe fees could not be refreshed.');assert.equal(saved[1].stripe_fee_cents,undefined);
