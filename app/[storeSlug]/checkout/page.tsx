@@ -110,8 +110,6 @@ export default function CheckoutPage() {
     <div className="container mx-auto px-4 py-8 max-w-2xl">
       <h1 className="text-2xl font-bold mb-6">Checkout</h1>
 
-      <div className="mb-6"><ReturnPolicyNotice /></div>
-
       {clientSecret ? (
         <Elements
           stripe={stripePromise}
@@ -321,6 +319,8 @@ function ShippingStep({
           />
         </div>
       </div>
+
+      <ReturnPolicyNotice />
 
       {shippingCents === null ? (
         <button
