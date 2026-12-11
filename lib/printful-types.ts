@@ -143,6 +143,7 @@ export interface PrintfulWebhookEvent {
   store: number;
   data: {
     order?: PrintfulOrder;
+    approval_files?: Array<{ confirm_hash: string }>;
     shipment?: PrintfulShipment;
   };
 }

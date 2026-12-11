@@ -1,3 +1,4 @@
+import { AdminDesignProofs } from '@/components/dashboard/admin-design-proofs';
 import { customerStatusLabels, publicOrderStatus } from '@/lib/customer-order-status';
 import { createAdminClient } from "@/lib/supabase/admin";
 import Link from 'next/link';
@@ -42,6 +43,7 @@ export default async function AdminOrderPage({params}:{params:Promise<{orderId:s
       <RefreshOrderButton />
     </header>
     <AdminOrderActualProfit orderId={order.id}/>
+    <AdminDesignProofs orderId={order.id}/>
     <div className="grid gap-4 md:grid-cols-2">
       <section className={section}><h2 className="font-semibold">VeryMerch order</h2>
         <p>Status: <strong>{customerStatusLabels[status]??order.status.replaceAll('_',' ')}</strong></p>
@@ -57,7 +59,7 @@ export default async function AdminOrderPage({params}:{params:Promise<{orderId:s
           <p>Status: <strong>{designApproval?'Awaiting design approval':supplierStatusLabel(supplier.status)}</strong> <span className="text-xs text-muted-foreground">({supplier.status})</span></p>
           <p className="text-xs text-muted-foreground">Live check: {checkedAt} ET · Updated by Printful: {date(supplier.updated)}</p>
           {supplier.error && <p className="text-destructive">{supplier.error}</p>}
-          {designApproval && <p className="text-destructive">Admin action required: review the design proof or requested revisions in Printful. Only admins receive alerts about this issue.</p>}
+          {designApproval && <p className="text-destructive">Admin action required: review the design proofs below or check Printful for other issues. Only admins receive alerts about this issue.</p>}
           {supplier.not_synced && <p className="text-destructive">Printful reports unsynced items.</p>}
           {dashboardUrl && <a className="underline" href={dashboardUrl} target="_blank" rel="noopener noreferrer">Open this order in Printful ↗</a>}
         </>}

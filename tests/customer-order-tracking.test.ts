@@ -42,6 +42,7 @@ test('tracking projection protects supplier fields and generates private dedupli
  await db.exec(readFileSync('supabase/migrations/20261210173939_customer_order_tracking.sql','utf8'));
  await db.exec(readFileSync('supabase/migrations/20261210180032_customer_package_tracking.sql','utf8'));
  await db.exec(readFileSync('supabase/migrations/20261211161209_admin_design_approval_holds.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20261211162401_private_admin_design_review.sql','utf8'));
  assert.equal((await db.query('select * from order_status_emails')).rows.length,0,'backfill must not send old-order emails');
  const token=(await db.query<{token:string}>('select token from order_tracking')).rows[0].token;assert.notEqual(token,id);
  await db.exec(`update order_tracking set status='in_production',revision=revision+1 where order_id='${id}';`);
@@ -55,6 +56,7 @@ test('tracking projection protects supplier fields and generates private dedupli
  assert.ok(emails.every(e=>!e.email_payload.text.includes('resolved')));
  await db.exec(`update order_tracking set status='awaiting_design_approval',revision=revision+1 where order_id='${id}';`);
  const internal=(await db.query<{recipient_email:string;email_payload:{text:string}}>("select * from order_status_emails where kind in ('needs_attention','awaiting_design_approval')")).rows;
+ assert.equal((await db.query<{customer_status:string}>('select customer_status from order_tracking')).rows[0].customer_status,'preparing');
  assert.equal(internal.length,2);assert.ok(internal.every(e=>e.recipient_email==='admin@example.com'&&e.email_payload.text.includes('/dashboard/admin/orders/')));
  assert.equal((await db.query("select * from notifications where title='Awaiting design approval' and recipient_id<>2")).rows.length,0);
  await db.exec(`select enqueue_order_status_emails('${id}','awaiting_design_approval');`);
@@ -72,6 +74,16 @@ test('tracking projection protects supplier fields and generates private dedupli
  assert.equal((await db.query("select * from order_status_history where update_type='tracking'")).rows.length,1);
  await db.exec(`update orders set status='refunded' where id='${id}';select * from claim_order_status_email();`);
  assert.equal((await db.query("select * from order_status_emails where email_status='pending' and kind<>'refunded'")).rows.length,0);
+ await db.exec(`update orders set status='fulfilling' where id='${id}';`);
+ await db.exec(`insert into order_design_proofs(order_id,printful_store_id,supplier_sheet_id,confirm_hash,version,status,preview) values('${id}','store',12,'secret-hash','v1','waiting_for_action','{}');`);
+ assert.equal((await db.query("select * from order_status_emails where kind='design_proof' and recipient_email<>'admin@example.com'")).rows.length,0);
+ assert.equal((await db.query("select * from order_status_emails where kind='design_proof'")).rows.length,1);
+ await db.exec("update order_design_proofs set checked_at=now(),version='v1'; update order_design_proofs set version='v2';");
+ assert.equal((await db.query("select * from order_status_emails where kind='design_proof'")).rows.length,2,'new revision alerts even without order status change');
+ await db.exec("update order_design_proofs set status='changes_requested',version='v3';");
+ assert.equal((await db.query("select * from order_status_emails where kind='design_proof'")).rows.length,2,'requesting changes does not claim a new proof is ready');
+ await db.exec("select * from claim_order_status_email();");
+ assert.equal((await db.query("select * from order_status_emails where kind='design_proof' and email_status='skipped'")).rows.length,0,'proof alerts survive unchanged tracking revisions');
  await db.exec('set role authenticated');
  await db.query('select id,status from orders');
  await assert.rejects(db.query('select printful_order_id from orders'),/permission denied/);
@@ -79,9 +91,10 @@ test('tracking projection protects supplier fields and generates private dedupli
  await assert.rejects(db.query('select stripe_payment_intent_id from orders'),/permission denied/);
  await assert.rejects(db.query('select printful_sync_variant_id from order_items'),/permission denied/);
  await assert.rejects(db.query('select * from order_tracking'),/permission denied/);
- await assert.rejects(db.query(`select enqueue_order_status_emails('${id}','refunded')`),/permission denied/);
+ await assert.rejects(db.query('select * from order_design_proofs'),/permission denied/);
+ await assert.rejects(db.query(`select enqueue_order_status_emails('${id}','preparing')`),/permission denied/);
  await db.exec('reset role;set role service_role');
- await db.query(`select enqueue_order_status_emails('${id}','refunded')`);
+ await db.query(`select enqueue_order_status_emails('${id}','preparing')`);
  }finally{await db.close()}
 });
 
@@ -99,7 +112,7 @@ test('buyer access requires a verified email and treats wildcard characters lite
 test('customer receipt uses purchased prices and excludes supplier data',async()=>{
  const {customerOrderView}=await import('../lib/customer-orders');
  const rows:Record<string,unknown>={orders:{id:'order',created_at:'2026-12-10',subtotal_cents:7000,shipping_cents:500,tax_cents:0,total_cents:7500,stores:{name:'Store'},printful_order_id:999,order_items:[{id:'item',variant_key:'42',quantity:2,price_cents:3500,products:{title:'Quarter zip',variants:[{variant_id:42,color:'Navy',size:'L',retail_price:'99.00',sync_variant_id:777}]}}]},order_tracking:{status:'preparing',changed_at:'2026-12-10',checked_at:null,sync_error:false},order_status_history:[]};
- const db={from(table:string){const result={data:rows[table],error:null};const q={select(){return q},eq(){return q},single:async()=>result,order:async()=>result};return q}} as unknown as Parameters<typeof customerOrderView>[1];
+ const db={from(table:string){const result={data:rows[table],error:null};const q={select(){return q},eq(){return q},not(){return q},single:async()=>result,order:async()=>result};return q}} as unknown as Parameters<typeof customerOrderView>[1];
  const view=await customerOrderView('order',db);
  assert.equal(view?.items[0].unitPriceCents,3500);
  assert.equal(view?.items[0].lineTotalCents,7000);
