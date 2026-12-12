@@ -248,3 +248,20 @@ test('billing outage is reported as a service problem, not a logo defect', async
     if (previous === undefined) delete process.env.FAL_KEY; else process.env.FAL_KEY = previous;
   }
 });
+
+test('artwork checks do not request the retired Gemini 2.5 Flash model', async () => {
+  const previous = process.env.FAL_KEY;
+  process.env.FAL_KEY = 'test';
+  try {
+    const bytes = await png('#ff0000');
+    const result = await compareLogoArtwork(bytes, bytes, (async (_url, init) => {
+      const request = JSON.parse(String(init?.body));
+      return request.model === 'google/gemini-2.5-flash' || request.reasoning !== true
+        ? new Response('Model retired', {status:422})
+        : Response.json({output:JSON.stringify(good)});
+    }) as typeof fetch);
+    assert.equal(result.status, 'passed');
+  } finally {
+    if (previous === undefined) delete process.env.FAL_KEY; else process.env.FAL_KEY = previous;
+  }
+});

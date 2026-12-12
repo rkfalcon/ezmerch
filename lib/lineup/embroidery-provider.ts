@@ -4,6 +4,7 @@ import {
   parseVisualVerdict,
   imageHash,
   comparisonVersion,
+  artworkVisionModel,
   type VisualComparison,
 } from "./visual-comparison";
 
@@ -26,7 +27,7 @@ async function api(url: string, body?: unknown, send = fetch) {
   const r = await send(url, {
     method: body === undefined ? "GET" : "POST",
     redirect: "error",
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(url === "https://fal.run/openrouter/router/vision" ? 45000 : 20000),
     headers: {
       Authorization: `Key ${process.env.FAL_KEY}`,
       "Content-Type": "application/json",
@@ -143,7 +144,7 @@ export async function inspectEmbroidery(
     sourceHash: imageHash(original),
     enhancedHash: imageHash(candidate),
     checkedAt: new Date().toISOString(),
-    model: "google/gemini-2.5-flash",
+    model: artworkVisionModel,
     reasons: [],
   };
   try {
@@ -154,7 +155,8 @@ export async function inspectEmbroidery(
       {
         model: result.model,
         temperature: 0,
-        max_tokens: 1800,
+        reasoning: true,
+        max_tokens: 4096,
         enable_web_search: false,
         image_urls: await Promise.all([image(original), image(candidate)]),
         system_prompt:

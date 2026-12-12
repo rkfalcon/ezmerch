@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { ArtworkServiceError, artworkServiceError, type ArtworkServiceIssue } from "./artwork-service-error";
 
 export const comparisonVersion = 2;
-const model = "google/gemini-2.5-flash";
+export const artworkVisionModel = "google/gemini-3.8-flash";
 export interface EmbroideryFeatures {
   flatColors: boolean;
   colorCount: number;
@@ -148,7 +148,7 @@ export async function compareLogoArtwork(
     sourceHash: imageHash(original),
     enhancedHash: imageHash(enhanced),
     checkedAt: new Date().toISOString(),
-    model,
+    model: artworkVisionModel,
     reasons: [],
   };
   try {
@@ -238,15 +238,16 @@ export async function compareLogoArtwork(
     const response = await send("https://fal.run/openrouter/router/vision", {
       method: "POST",
       redirect: "error",
-      signal: AbortSignal.timeout(35_000),
+      signal: AbortSignal.timeout(45_000),
       headers: {
         Authorization: `Key ${process.env.FAL_KEY}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model,
+        model: artworkVisionModel,
         temperature: 0,
-        max_tokens: 1400,
+        reasoning: true,
+        max_tokens: 4096,
         enable_web_search: false,
         image_urls: await Promise.all([image(original), image(enhanced)]),
         system_prompt:
