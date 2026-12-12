@@ -2,7 +2,7 @@ import {storeFinancialOrders} from '@/lib/store-financial-orders';
 import {StoreFinancialSummary} from '@/components/dashboard/store-financial-summary';
 import { siteOrigin } from "@/lib/site";
 import { productDisplayImage } from "@/lib/product-colors";
-import { StoreBannerForm } from "@/components/dashboard/store-banner-form";
+import { StoreSettingsForm } from "@/components/dashboard/store-settings-form";
 import {
   StoreProductColorPills,
   StoreProductColorCount,
@@ -31,7 +31,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { StoreForm } from "@/components/dashboard/store-form";
 import { StoreInvitation } from "@/components/dashboard/store-invitation";
 import { toInvitationStore } from "@/lib/invitations/email";
 import { invitationTemplate } from "@/lib/invitations/server";
@@ -44,8 +43,10 @@ import { ProductColorPreview } from "@/components/dashboard/product-color-previe
 
 export default async function AdminStoreDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ storeId: string }>;
+  searchParams: Promise<{ tab?: string }>;
 }) {
   await requireAdmin();
   const { storeId } = await params;
@@ -101,7 +102,7 @@ export default async function AdminStoreDetailPage({
         </div>
       )}
 
-      <Tabs defaultValue="overview">
+      <Tabs defaultValue={(await searchParams).tab === "products" || !store.logo_url ? "products" : "overview"}>
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="products">
@@ -227,8 +228,7 @@ export default async function AdminStoreDetailPage({
 
         {/* SETTINGS TAB */}
         <TabsContent value="settings" className="mt-6">
-          <StoreBannerForm store={store} />
-          <StoreForm store={store} />
+          <StoreSettingsForm store={store} adminView />
         </TabsContent>
       </Tabs>
     </div>

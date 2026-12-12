@@ -9,7 +9,7 @@ export default async function NewStorePage() {
       <div className="mb-6">
         <h1 className="text-2xl font-bold">Create Store</h1>
         <p className="text-muted-foreground">
-          Set up a new storefront for a store owner
+          Add the store details and logo. We’ll create its branded products automatically, ready for the owner to claim.
         </p>
       </div>
       <StoreForm />

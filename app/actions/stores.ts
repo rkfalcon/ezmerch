@@ -3,21 +3,20 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/auth";
 import { validateSlug } from "@/lib/reserved-slugs";
+import { storeSettingsValues } from "@/lib/store-settings";
 import { revalidatePath } from "next/cache";
 
 export async function createStore(formData: FormData) {
   await requireAdmin();
   const supabase = await createClient();
 
-  const name = formData.get("name") as string;
+  let settings;
+  try {
+    settings = storeSettingsValues(formData);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Invalid store details" };
+  }
   const slug = (formData.get("slug") as string).toLowerCase().trim();
-  const primaryColor = (formData.get("primaryColor") as string) || "#000000";
-  const accentColor = (formData.get("accentColor") as string) || "#3b82f6";
-  const shippingPolicy =
-    (formData.get("shippingPolicy") as string) || "passthrough";
-  const shippingDiscountCents = formData.get("shippingDiscountCents")
-    ? parseInt(formData.get("shippingDiscountCents") as string, 10)
-    : null;
 
   // Validate slug
   const slugValidation = validateSlug(slug);
@@ -39,12 +38,9 @@ export async function createStore(formData: FormData) {
   const { data, error } = await supabase
     .from("stores")
     .insert({
-      name,
+      ...settings,
       show_on_homepage: formData.get("showOnHomepage") === "on",
       slug,
-      brand_colors: { primary: primaryColor, accent: accentColor },
-      shipping_policy: shippingPolicy,
-      shipping_discount_cents: shippingDiscountCents,
     })
     .select()
     .single();
@@ -62,25 +58,22 @@ export async function updateStore(storeId: string, formData: FormData) {
   await requireAdmin();
   const supabase = await createClient();
 
-  const name = formData.get("name") as string;
-  const primaryColor = (formData.get("primaryColor") as string) || "#000000";
-  const accentColor = (formData.get("accentColor") as string) || "#3b82f6";
-  const shippingPolicy =
-    (formData.get("shippingPolicy") as string) || "passthrough";
-  const shippingDiscountCents = formData.get("shippingDiscountCents")
-    ? parseInt(formData.get("shippingDiscountCents") as string, 10)
-    : null;
+  let settings;
+  try {
+    settings = storeSettingsValues(formData);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Invalid store details" };
+  }
 
-  const { error } = await supabase
+  const { data: store, error } = await supabase
     .from("stores")
     .update({
-      name,
+      ...settings,
       show_on_homepage: formData.get("showOnHomepage") === "on",
-      brand_colors: { primary: primaryColor, accent: accentColor },
-      shipping_policy: shippingPolicy,
-      shipping_discount_cents: shippingDiscountCents,
     })
-    .eq("id", storeId);
+    .eq("id", storeId)
+    .select("slug")
+    .single();
 
   if (error) {
     return { error: error.message };
@@ -89,5 +82,7 @@ export async function updateStore(storeId: string, formData: FormData) {
   revalidatePath("/");
   revalidatePath("/dashboard/admin/stores");
   revalidatePath(`/dashboard/admin/stores/${storeId}`);
+  revalidatePath("/dashboard/store/settings");
+  revalidatePath(`/${store.slug}`, "layout");
   return { success: true };
 }

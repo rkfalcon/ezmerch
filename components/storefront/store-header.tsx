@@ -18,6 +18,8 @@ interface StoreHeaderProps {
 
 export function StoreHeader({ store }: StoreHeaderProps) {
   const { totalItems } = useCart();
+  const websiteUrl = store.website_url && /^https?:\/\//i.test(store.website_url)
+    ? store.website_url : null;
 
   return (
     <>
@@ -30,7 +32,10 @@ export function StoreHeader({ store }: StoreHeaderProps) {
       }}
     >
       <div className="container mx-auto flex h-16 items-center justify-between gap-3 px-4">
-        <a href={store.website_url && /^https?:\/\//i.test(store.website_url) ? store.website_url : `/${store.slug}`} className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <a href={websiteUrl ?? `/${store.slug}`} target={websiteUrl ? "_blank" : undefined}
+          rel={websiteUrl ? "noopener noreferrer" : undefined}
+          aria-label={websiteUrl ? `${store.name} (opens in a new tab)` : undefined}
+          className="flex min-w-0 items-center gap-2 sm:gap-3">
           {store.logo_url ? (
             <img
               src={store.logo_url}

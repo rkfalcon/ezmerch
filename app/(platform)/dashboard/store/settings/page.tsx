@@ -1,5 +1,3 @@
-import { LineupLogo } from "@/components/dashboard/lineup-logo";
-import { StoreBannerForm } from "@/components/dashboard/store-banner-form";
 import { requireStoreOwner } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { StoreSettingsForm } from "@/components/dashboard/store-settings-form";
@@ -24,8 +22,6 @@ export default async function StoreSettingsPage() {
           Update your store&apos;s branding and shipping
         </p>
       </div>
-      <LineupLogo storeId={store.id} logoUrl={store.logo_url} />
-      <StoreBannerForm store={store} />
       <StoreSettingsForm store={store} />
     </div>
   );
