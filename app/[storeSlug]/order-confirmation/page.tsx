@@ -33,6 +33,7 @@ export default async function OrderConfirmationPage({
             Print-on-demand items are made to order and typically ship within
             2-7 business days.
           </p>
+          <p className="text-sm">Use the private tracking link in your order email, or <Link className="underline" href="/dashboard/my-orders">view My orders</Link> using the same verified email address.</p>
           <Link href={`/${storeSlug}`}>
             <Button variant="outline" className="mt-4">
               Continue Shopping

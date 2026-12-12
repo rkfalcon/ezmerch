@@ -34,7 +34,7 @@ export function RefundButton({ orderId }: { orderId: string }) {
         onClick={handleRefund}
         disabled={pending}
       >
-        {pending ? "..." : "Refund"}
+        {pending ? "Refunding…" : "Issue refund"}
       </Button>
       {error && <p className="text-xs text-destructive">{error}</p>}
     </div>

@@ -3,34 +3,31 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireStoreOwner } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
+import { storeSettingsValues } from "@/lib/store-settings";
 
 export async function updateStoreSettings(formData: FormData) {
   const user = await requireStoreOwner();
   const supabase = await createClient();
 
-  const name = formData.get("name") as string;
-  const primaryColor = (formData.get("primaryColor") as string) || "#000000";
-  const accentColor = (formData.get("accentColor") as string) || "#3b82f6";
-  const shippingPolicy = (formData.get("shippingPolicy") as string) || "passthrough";
-  const shippingDiscountCents = formData.get("shippingDiscountCents")
-    ? parseInt(formData.get("shippingDiscountCents") as string, 10)
-    : null;
-
-  const { error } = await supabase
+  let settings;
+  try {
+    settings = storeSettingsValues(formData);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Invalid store details" };
+  }
+  const { data: store, error } = await supabase
     .from("stores")
-    .update({
-      name,
-      brand_colors: { primary: primaryColor, accent: accentColor },
-      shipping_policy: shippingPolicy,
-      shipping_discount_cents: shippingDiscountCents,
-    })
-    .eq("id", user.storeId);
+    .update(settings)
+    .eq("id", user.storeId)
+    .select("slug")
+    .single();
 
   if (error) {
     return { error: error.message };
   }
 
   revalidatePath("/dashboard/store/settings");
-  revalidatePath(`/${formData.get("slug")}`);
+  revalidatePath(`/dashboard/admin/stores/${user.storeId}`);
+  revalidatePath(`/${store.slug}`, "layout");
   return { success: true };
 }
