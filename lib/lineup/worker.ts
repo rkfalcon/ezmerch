@@ -6,6 +6,7 @@ import { prepareEmbroidery } from "./embroidery-artwork";
 import { effectiveTemplate, planArtwork } from "./artwork-plan";
 import {
   PrintQualityError,
+  generationQuality,
   type LogoQuality,
 } from "./print-quality";
 import { generationStatePatch } from "./state-patch";
@@ -287,7 +288,7 @@ export async function advanceJob(
     return;
   }
   if (state.embroideryLogoPath && !state.embroideryLogoPath.startsWith(`${job.store_id}/embroidery/`)) throw Error("Invalid embroidery artwork path");
-  // New approved uploads must pass all print areas before ANY preview publication or supplier sync.
+  // Assess artwork for admins while continuing catalog creation with renderable files.
   if (job.logo_path?.includes("/logos/quality-") && !state.printQuality) {
     if (!job.logo_path.startsWith(`${job.store_id}/`))
       throw new Error("Invalid logo path");
@@ -299,7 +300,7 @@ export async function advanceJob(
     const metadata = JSON.parse(await data.text()) as LogoQuality;
     const policy = await loadQualityPolicy(db);
     let prepared = planArtwork(metadata, state.batches.map((b) => b.printfile), template, policy);
-    if (template.technique === "embroidery" && prepared.quality.status !== "ready") {
+    if (template.technique === "embroidery" && prepared.quality.status !== "ready" && !metadata.visualComparison?.serviceIssue) {
       const source = await db.storage.from(bucket).download(job.logo_path);
       if (source.error || !source.data) throw Error("Could not load original embroidery artwork");
       const simplified = await prepareEmbroidery(db, job.store_id, Buffer.from(await source.data.arrayBuffer()), policy);
@@ -342,15 +343,17 @@ export async function advanceJob(
         }
       } catch (error) { console.warn("Review placement preview unavailable", error); }
     }
-    state.printQuality = quality;
-    if (state.printQuality.status !== "ready")
+    state.printQuality = generationQuality(quality);
+    if (state.printQuality.status !== "ready" && !state.printQuality.advisory)
       throw new PrintQualityError(state.printQuality);
     await saveStep(db, job, state);
     return;
   }
+  if (state.printQuality) state.printQuality = generationQuality(state.printQuality);
   if (
     state.printQuality &&
     state.printQuality.status !== "ready" &&
+    !state.printQuality.advisory &&
     !state.printQuality.reviewedAt
   )
     throw new PrintQualityError(state.printQuality);

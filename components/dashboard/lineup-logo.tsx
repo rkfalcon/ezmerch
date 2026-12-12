@@ -173,7 +173,7 @@ export function LineupLogo({
         <p className="text-sm text-muted-foreground" role="status">
           {jobs.some(j => j.active !== false) && jobs.filter(j => j.active !== false).every((j) => j.status === "completed")
             ? "All product colors have finished preparing. Check Products for availability and publishing status."
-            : "We prepare one preview color per product first. Remaining colors are processing in the background. We’ll notify you here and by email when the full lineup is ready. Artwork or stock holds may take longer."}
+            : "We prepare one preview color per product first. Remaining colors are processing in the background. We’ll notify you here and by email when the full lineup is ready."}
         </p>
         {busy && <p role="status" className="rounded border p-4 text-sm"><span aria-hidden="true" className="mr-2 inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />Saving your logo and starting product preparation…</p>}
         {jobs.some(j => j.active !== false) && (() => {

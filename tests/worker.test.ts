@@ -7,7 +7,7 @@ import { advanceJob } from "../lib/lineup/worker";
 import { PrintfulClient } from "../lib/lineup/printful";
 import type { GenerationJob } from "../lib/lineup/types";
 
-test("generation publishes the first color and all its sizes before remaining mockups finish", async () => {
+for (const artworkReview of [false, true]) test(`generation publishes ready colors with admin artwork review=${artworkReview}`, async () => {
   const sql = new PGlite();
   const assets = new Map<string, Buffer>();
   const nativeFetch = globalThis.fetch;
@@ -251,6 +251,10 @@ test("generation publishes the first color and all its sizes before remaining mo
         await sql.query<GenerationJob>("select * from claim_lineup_job()")
       ).rows[0];
       if (!job) break;
+      if (artworkReview && !job.state.printQuality) job.state.printQuality = {
+        status: "review", message: "Artwork service unavailable; admin follow-up needed",
+        areas: [{id:1,widthInches:1,heightInches:1,sourceDpi:200,outputDpi:200,requiredDpi:150}],
+      };
       await advanceJob(db, client, job);
     }
     const products = await sql.query<{

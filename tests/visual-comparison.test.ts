@@ -235,3 +235,16 @@ test("embroidery measurements are optional for printing but malformed evidence c
     assert.equal(result.embroidery, undefined);
   }
 });
+
+test('billing outage is reported as a service problem, not a logo defect', async () => {
+  const previous = process.env.FAL_KEY;
+  process.env.FAL_KEY = 'test';
+  try {
+    const bytes = await png('#ff0000');
+    const result = await compareLogoArtwork(bytes, bytes, (async () => new Response(JSON.stringify({detail:'User is locked. Reason: Exhausted balance.'}), {status:403})) as typeof fetch);
+    assert.equal(result.serviceIssue?.code, 'balance_exhausted');
+    assert.match(result.reasons.join(' '), /balance/i);
+  } finally {
+    if (previous === undefined) delete process.env.FAL_KEY; else process.env.FAL_KEY = previous;
+  }
+});

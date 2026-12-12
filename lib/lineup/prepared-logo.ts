@@ -163,6 +163,7 @@ export async function approvedLogo(db: DB, userId: string, form: FormData) {
       VisualComparison | undefined;
     const comparison =
       cached?.version === comparisonVersion &&
+      cached.status === "passed" &&
       cached.policyRevision === policy.revision &&
       !!cached.policy &&
       cached.sourceHash === imageHash(original) &&

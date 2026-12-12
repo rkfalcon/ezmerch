@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { ArtworkServiceError, artworkServiceError } from "./artwork-service-error";
 import {
   parseVisualVerdict,
   imageHash,
@@ -32,7 +33,7 @@ async function api(url: string, body?: unknown, send = fetch) {
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!r.ok) throw Error(`Embroidery service unavailable (${r.status})`);
+  if (!r.ok) throw await artworkServiceError(r);
   return r.json();
 }
 export async function submitEmbroidery(bytes: Buffer, send = fetch) {
@@ -173,7 +174,12 @@ export async function inspectEmbroidery(
     if (result.embroidery)
       result.embroidery.transparentBackground &&=
         transparent / (rgba.length / 4) > 0.01;
-  } catch {
+  } catch (error) {
+    if (error instanceof ArtworkServiceError) {
+      result.serviceIssue = error.issue;
+      result.reasons = [error.message];
+      return result;
+    }
     result.reasons = [
       "The simplified artwork could not be checked reliably. VeryMerch will handle this product.",
     ];

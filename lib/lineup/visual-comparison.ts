@@ -1,6 +1,7 @@
 import {defaultQualityPolicy,type QualityPolicy} from "./quality-policy";
 import sharp from "sharp";
 import { createHash } from "node:crypto";
+import { ArtworkServiceError, artworkServiceError, type ArtworkServiceIssue } from "./artwork-service-error";
 
 export const comparisonVersion = 2;
 const model = "google/gemini-2.5-flash";
@@ -15,6 +16,7 @@ export interface EmbroideryFeatures {
   minGapFraction: number | null;
 }
 export interface VisualComparison {
+  serviceIssue?: ArtworkServiceIssue;
   policy?: QualityPolicy;
   policyRevision?: number;
   embroidery?: EmbroideryFeatures;
@@ -252,10 +254,7 @@ export async function compareLogoArtwork(
         prompt: `Compare image 1 (original cleaned logo) with image 2 (prepared logo; may be identical for an unenhanced original). Transcribe ALL text independently, including tiny curved text. Preserve case and punctuation. Check for changed/missing/extra letters, lost thin lines, changed shapes/colors, halos, jagged or smeared edges. Mark uncertain if any detail cannot be assessed. For a text-free symbol, hasText=false, text strings empty, smallestTextHeightFraction=null. Otherwise estimate the height of the SMALLEST letter as a fraction of the full logo image height (not word width); if uncertain, mark uncertain. Return JSON with exactly these fields: hasText:boolean, originalText:string, enhancedText:string, originalLegible:boolean, enhancedLegible:boolean, letteringMatch:boolean, shapesMatch:boolean, colorsMatch:boolean, edgesClean:boolean, uncertain:boolean, smallestTextHeightFraction:number|null, reasons:string[]. reasons must include specific concerns; empty only when all checks pass. Sharpness alone is not proof of preserved lettering. Also return embroidery:{flatColors:boolean,colorCount:integer,simpleShapes:boolean,transparentBackground:boolean,uncertain:boolean,minLineFraction:number,minGapFraction:number|null}. Assess standard FLAT embroidery suitability of image 2: no gradients, photographs, distressed texture or intricate detail; at most ${policy.values.embroideryColors} solid colors. Estimate conservative LOWER BOUNDS for thinnest meaningful stroke and smallest negative-space gap as fractions of FULL IMAGE HEIGHT, including lettering strokes/counters. Measure strokes or narrow structural features, not the mathematical tip/corner of a large filled shape. null gap ONLY if no gaps exist. The neutral gray is the transparency preview background, not an ink color. If measurements/background cannot be confidently determined, embroidery.uncertain=true. Embroidery-specific uncertainty belongs only in embroidery, not the overall fidelity uncertain field. Do not assume high resolution implies stitchability.`,
       }),
     });
-    if (!response.ok)
-      throw Error(
-        `Visual comparison service unavailable (${response.status}); VeryMerch review is needed.`,
-      );
+    if (!response.ok) throw await artworkServiceError(response);
     const data = await response.json();
     const verdict = parseVisualVerdict(data.output);
     result.status = verdict.passed ? "passed" : "review";
@@ -269,8 +268,13 @@ export async function compareLogoArtwork(
       result.embroidery.transparentBackground &&=
         transparent / (width * height) > 0.01;
     }
-  } catch {
+  } catch (error) {
     result.status = "review";
+    if (error instanceof ArtworkServiceError) {
+      result.serviceIssue = error.issue;
+      result.reasons = [error.message];
+      return result;
+    }
     result.reasons = [
       "The automated visual comparison could not be completed reliably. VeryMerch review is needed.",
     ];

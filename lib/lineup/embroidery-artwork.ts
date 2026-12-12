@@ -1,6 +1,7 @@
 import {defaultQualityPolicy,type QualityPolicy} from "./quality-policy";
 import {analyzeTransparency} from "./logo-transparency";
 import sharp from "sharp";
+import { ArtworkServiceError } from "./artwork-service-error";
 import { createAdminClient } from "../supabase/admin";
 import { imageHash } from "./visual-comparison";
 import { prepareLogo } from "./logo-preparation";
@@ -71,9 +72,9 @@ export async function prepareEmbroidery(
       cache.status = "queued";
       await save();
       return { status: "waiting" };
-    } catch {
+    } catch (error) {
       cache.status = "failed";
-      cache.reason =
+      cache.reason = error instanceof ArtworkServiceError ? error.message :
         "Automatic embroidery preparation could not be completed. VeryMerch will handle this artwork.";
       await save();
       return { status: "failed", reason: cache.reason };

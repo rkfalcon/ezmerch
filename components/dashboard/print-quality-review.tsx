@@ -68,7 +68,7 @@ export function PrintQualityReview({quality,storeId,jobId,template,image,imageKi
   <p>{quality.message}</p>
   <QualityCheckBreakdown quality={quality} embroidery={embroidery}/>
   {quality.policyRevision!=null&&<p className="text-xs text-muted-foreground">Quality settings revision {quality.policyRevision}. <Link href="/dashboard/admin/quality" className="underline">View quality settings</Link></p>}
-  {!approved&&<p className="text-muted-foreground">This product stays unavailable while VeryMerch resolves the artwork. No action is required from the store owner.</p>}
+  {!approved&&<p className="text-muted-foreground">{quality.advisory ? "Admin-only artwork advisory. Product generation and publication continue; this is not a supplier rejection or a passed quality check. Review the preview and resolve any genuine concern using the product controls. Store owners are not notified about this review." : "This product stays unavailable because its production file cannot be prepared. No action is required from the store owner."}</p>}
   <ul className="space-y-1 text-xs">{quality.areas.map(a=><li key={a.id}>
    Logo: {a.widthInches.toFixed(2)}″ × {a.heightInches.toFixed(2)}″ {!embroidery&&<> · Original: {a.sourceDpi} PPI · Prepared: {a.outputDpi} PPI · Required: {a.requiredDpi} PPI</>}
    {!embroidery&&typeof smallest==="number"&&<span className="block">Estimated smallest lettering: {(a.heightInches*smallest*25.4).toFixed(2)} mm. Automated estimate, not a production rejection.</span>}

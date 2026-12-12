@@ -17,6 +17,8 @@ export interface LogoQuality {
   version?: number;
 }
 export interface PrintQualityReport {
+  /** Admin-only screening advisory; does not claim the artwork passed review. */
+  advisory?: boolean;
   policy?: QualityPolicy;
   checks?: QualityCheck[];
   policyRevision?: number;
@@ -127,7 +129,7 @@ function assessQualityDecision(
       status: "review",
       message: visual.reasons.length
         ? `Automated artwork check: ${visual.reasons.join(" ")}`
-        : "The smallest lettering may be too small at this placement. VeryMerch must inspect it before publication.",
+        : "The smallest lettering may be too small at this placement. An admin should inspect the lettering in the product preview.",
     };
   if (technique.includes("embroidery")) {
     const e = visual?.embroidery;
@@ -170,7 +172,7 @@ function assessQualityDecision(
       ...report,
       status: "review",
       message:
-        "The prepared file meets the pixel requirement, but the original image has less detail than the target resolution at this size. Upscaling cannot verify lettering or recover missing detail. VeryMerch must inspect the prepared artwork before publication.",
+        "The prepared file meets the pixel requirement, but the original image has less detail than the target resolution at this size. Upscaling cannot verify lettering or recover missing detail. An admin should inspect the prepared artwork.",
     };
   if (
     (logo.enhanced && !logo.reviewed && !visualPassed) ||
@@ -196,4 +198,11 @@ export class PrintQualityError extends Error {
   constructor(public report: PrintQualityReport) {
     super(report.message);
   }
+}
+
+/** Screening findings must not block catalog creation. Invalid geometry still cannot render. */
+export function generationQuality(report: PrintQualityReport): PrintQualityReport {
+  const renderable = report.areas.length > 0 && report.areas.every(area =>
+    [area.widthInches, area.heightInches, area.outputDpi, area.requiredDpi].every(value => Number.isFinite(value) && value > 0));
+  return { ...report, advisory: report.status !== "ready" && renderable };
 }

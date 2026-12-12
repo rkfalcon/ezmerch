@@ -9,7 +9,7 @@ export function jobProgress(state: GenerationState, status: string) {
   const readyColors = colors.filter(color => variants.filter(v => v.color === color).every(v => rendered.has(v.id))).length;
   const firstPublished = status === "completed" || (state.publishedVariantCount ?? 0) > 0;
   const stage = status === "completed" ? "All colors ready"
-    : status === "failed" ? "VeryMerch is reviewing the artwork"
+    : status === "failed" ? "Preparing this product"
     : firstPublished ? "First color ready · Preparing remaining colors"
     : readyColors > 0 ? "Preview ready · Preparing product for sale"
     : batches.some(b => b.taskKey) ? "Rendering first color"

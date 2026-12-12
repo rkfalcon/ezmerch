@@ -75,7 +75,7 @@ test("embroidery requires a separate placement review and unavailable specs fail
   );
 });
 
-test("generation gate stops unsafe artwork before any Printful call or publication", async () => {
+test("low-resolution artwork is saved as an admin advisory before supplier generation", async () => {
   const { advanceJob } = await import("../lib/lineup/worker");
   const { PrintfulClient } = await import("../lib/lineup/printful");
   const job = {
@@ -93,6 +93,7 @@ test("generation gate stops unsafe artwork before any Printful call or publicati
   const settingsChain={select:()=>settingsChain,eq:()=>settingsChain,single:async()=>({data:{revision:1,values:defaultQualityValues},error:null})};
   const db = {
     from:()=>settingsChain,
+    rpc:async()=>({data:true,error:null}),
     storage: {
       from: () => ({
         download: async () => ({
@@ -116,7 +117,8 @@ test("generation gate stops unsafe artwork before any Printful call or publicati
     calls++;
     throw Error("Unexpected supplier call");
   }) as typeof fetch);
-  await assert.rejects(advanceJob(db, client, job), /Better logo/);
+  await advanceJob(db, client, job);
+  assert.equal(job.state.printQuality?.advisory, true);
   assert.equal(calls, 0);
   assert.equal(job.state.printQuality?.status, "blocked");
 });
@@ -126,4 +128,14 @@ test('printed edge smoothing passes without bypassing other quality checks', () 
  assert.equal(assessPrintQuality({...smooth,edgeSmoothingOnly:false},[area],.4,'front','print').status,'review');
  assert.equal(assessPrintQuality(smooth,[area],1,'front','print').status,'blocked');
  assert.equal(assessPrintQuality(smooth,[area],.4,'front','embroidery').status,'review');
+});
+
+test('screening remains visible to admins without stopping renderable products, but invalid dimensions still block', async () => {
+  const {generationQuality} = await import('../lib/lineup/print-quality');
+  const lowResolution = assessPrintQuality(logo, [area], 1, 'front', 'print');
+  const advisory = generationQuality(lowResolution);
+  assert.equal(advisory.status, 'blocked');
+  assert.equal(advisory.advisory, true);
+  assert.equal(advisory.reviewedAt, undefined);
+  assert.equal(generationQuality(assessPrintQuality(logo, [], 1, 'front', 'print')).advisory, false);
 });
