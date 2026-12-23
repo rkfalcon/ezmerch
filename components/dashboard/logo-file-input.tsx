@@ -97,10 +97,20 @@ export function LogoFileInput({
         }
       }
     }
+    const onVisibility = () => {
+      if (abort.signal.aborted) return;
+      if (documentIsHidden()) {
+        clearTimeout(timer);
+        return;
+      }
+      void check();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     timer = setTimeout(check, 3000);
     return () => {
       abort.abort();
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [polling, preparationId]); // Only restart when the selected upload changes.
   function reset() {
