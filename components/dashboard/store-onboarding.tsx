@@ -51,15 +51,52 @@ export function StoreOnboarding() {
   }, []);
   useEffect(() => {
     let active = true;
-    const refresh = () =>
-      load().catch((e) => {
-        if (active) setError(e.message);
-      });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let inFlight = false;
+    const schedule = (delay: number | null) => {
+      clearTimeout(timer);
+      if (!active || delay == null) return;
+      timer = setTimeout(() => {
+        void refresh();
+      }, delay);
+    };
+    const refresh = async () => {
+      if (!active || inFlight) return;
+      if (documentIsHidden()) {
+        schedule(null);
+        return;
+      }
+      inFlight = true;
+      let delay: number | null = nextOnboardingPollDelay({ hidden: false, error: true });
+      try {
+        const response = await fetch("/api/onboarding", { cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error);
+        if (!active) return;
+        setSetup(data);
+        setError("");
+        delay = nextOnboardingPollDelay({ hidden: documentIsHidden(), setup: data });
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : "Unable to load setup.");
+        delay = nextOnboardingPollDelay({ hidden: documentIsHidden(), error: true });
+      } finally {
+        inFlight = false;
+        if (active) schedule(delay);
+      }
+    };
+    const onVisibility = () => {
+      if (documentIsHidden()) {
+        schedule(null);
+        return;
+      }
+      void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     void refresh();
-    const timer = setInterval(refresh, 15000);
     return () => {
       active = false;
-      clearInterval(timer);
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [load]);
   const checkStripe = useCallback(async () => {
