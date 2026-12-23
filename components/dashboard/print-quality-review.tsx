@@ -3,6 +3,7 @@ import Link from "next/link";
 import {useEffect, useState} from "react";
 import {useRouter} from "next/navigation";
 import type {PrintQualityReport} from "@/lib/lineup/print-quality";
+import {documentIsHidden} from "@/lib/lineup/job-poll";
 import type {ProductTemplate} from "@/lib/lineup/types";
 import {reviewMockupResult} from "@/lib/lineup/review-mockup-result";
 import {QualityCheckBreakdown} from "./quality-check-breakdown";
@@ -29,6 +30,8 @@ export function PrintQualityReview({quality,storeId,jobId,template,image,imageKi
   let timer:ReturnType<typeof setTimeout>;
   const controller=new AbortController();
   async function load(){
+   if(cancelled)return;
+   if(documentIsHidden())return;
    try{
     const response=await fetch("/api/lineup/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({storeId,jobId}),signal:controller.signal});
     const result=await response.json();
@@ -46,8 +49,13 @@ export function PrintQualityReview({quality,storeId,jobId,template,image,imageKi
     if(!cancelled){setPreviewError(true);setMessage(error instanceof Error?error.message:"Could not prepare product preview.");}
    }
   }
+  function onVisibility(){
+   if(cancelled||documentIsHidden()){clearTimeout(timer);return;}
+   void load();
+  }
+  document.addEventListener("visibilitychange",onVisibility);
   void load();
-  return ()=>{cancelled=true;controller.abort();clearTimeout(timer);};
+  return ()=>{cancelled=true;controller.abort();clearTimeout(timer);document.removeEventListener("visibilitychange",onVisibility);};
  },[embroidery,held,approved,quality.status,storeId,jobId,retryPreview,submitting]);
 
  async function update(values:Record<string,unknown>){
