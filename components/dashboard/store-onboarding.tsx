@@ -49,6 +49,7 @@ export function StoreOnboarding() {
     if (!response.ok) throw new Error(data.error);
     setSetup(data);
   }, []);
+  const shouldPollSetup = !setup || !!error || onboardingSetupNeedsPolling(setup);
   useEffect(() => {
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -98,7 +99,7 @@ export function StoreOnboarding() {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [load]);
+  }, [shouldPollSetup]);
   const checkStripe = useCallback(async () => {
     setChecking(true);
     setError("");
