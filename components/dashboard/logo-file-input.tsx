@@ -68,6 +68,8 @@ export function LogoFileInput({
     let timer: ReturnType<typeof setTimeout>;
     const started = Date.now();
     async function check() {
+      if (abort.signal.aborted) return;
+      if (documentIsHidden()) return;
       try {
         const r = await fetch(`/api/lineup/logo/enhance?id=${preparationId}`, {
           signal: abort.signal,
