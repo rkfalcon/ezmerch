@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import type { LogoQuality } from "@/lib/lineup/print-quality";
+import { documentIsHidden } from "@/lib/lineup/job-poll";
 type Preview = {
   id: string;
   status: string;
