@@ -215,7 +215,7 @@ export function LineupLogo({
             <progress className="w-full accent-primary" value={ready} max={active.length} aria-label="Products with first color ready" />
             <p className="text-sm">{finished} of {active.length} products have all colors ready.</p>
             <p className="text-sm text-muted-foreground">Approved first colors are prepared before remaining colors. Ready colors appear on your storefront automatically for enabled products. Draft additions still need to be enabled in Products. We’ll email you when the full lineup finishes.</p>
-            <p className="text-xs text-muted-foreground">{pollError ? "Progress updates are temporarily unavailable. Reconnecting automatically…" : `Updates automatically${lastChecked ? ` · Last checked ${lastChecked}` : ""}. You can leave this page; preparation continues in the background.`}</p>
+            <p className="text-xs text-muted-foreground">{pollError ? "Progress updates are temporarily unavailable. Reconnecting automatically…" : lineupGenerationActive(jobs) ? `Updates automatically${lastChecked ? ` · Last checked ${lastChecked}` : ""}. You can leave this page; preparation continues in the background.` : `Last checked${lastChecked ? ` ${lastChecked}` : ""}.`}</p>
           </div>;
         })()}
         <ul className="divide-y">
