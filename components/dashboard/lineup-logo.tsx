@@ -153,6 +153,7 @@ export function LineupLogo({
           j.id === id ? { ...j, status: "pending", error: null } : j,
         ),
       );
+      setPollRevision((n) => n + 1);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Retry failed");
     } finally {
