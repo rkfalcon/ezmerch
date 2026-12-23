@@ -3,6 +3,7 @@ import Link from "next/link";
 import {useEffect, useState} from "react";
 import {useRouter} from "next/navigation";
 import type {PrintQualityReport} from "@/lib/lineup/print-quality";
+import {documentIsHidden} from "@/lib/lineup/job-poll";
 import type {ProductTemplate} from "@/lib/lineup/types";
 import {reviewMockupResult} from "@/lib/lineup/review-mockup-result";
 import {QualityCheckBreakdown} from "./quality-check-breakdown";
