@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import type { PrintQualityReport } from "@/lib/lineup/print-quality";
 import { LineupLogo } from "./lineup-logo";
 import { LogoFileInput } from "./logo-file-input";
-import { documentIsHidden, nextOnboardingPollDelay } from "@/lib/lineup/job-poll";
+import { documentIsHidden, nextOnboardingPollDelay, onboardingSetupNeedsPolling } from "@/lib/lineup/job-poll";
 import { Input } from "@/components/ui/input";
 interface Setup {
   store: {
