@@ -6,6 +6,7 @@ import { productTitle } from "@/lib/product-title";
 import { PrintQualityReview } from "./print-quality-review";
 import type { PrintQualityReport } from "@/lib/lineup/print-quality";
 import { jobStatus } from "@/lib/lineup/job-status";
+import { documentIsHidden, lineupGenerationActive, nextLineupPollDelay } from "@/lib/lineup/job-poll";
 import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
