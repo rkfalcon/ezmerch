@@ -6,6 +6,7 @@ import { productTitle } from "@/lib/product-title";
 import { PrintQualityReview } from "./print-quality-review";
 import type { PrintQualityReport } from "@/lib/lineup/print-quality";
 import { jobStatus } from "@/lib/lineup/job-status";
+import { documentIsHidden, lineupGenerationActive, nextLineupPollDelay } from "@/lib/lineup/job-poll";
 import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
@@ -56,8 +57,23 @@ export function LineupLogo({
   useEffect(() => {
     const controller = new AbortController();
     let cancelled = false;
-    let timer: ReturnType<typeof setTimeout>;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let inFlight = false;
+    function schedule(delay: number | null) {
+      clearTimeout(timer);
+      if (delay == null || cancelled) return;
+      timer = setTimeout(() => {
+        void load();
+      }, delay);
+    }
     async function load() {
+      if (cancelled || inFlight) return;
+      if (documentIsHidden()) {
+        schedule(null);
+        return;
+      }
+      inFlight = true;
+      let delay: number | null = nextLineupPollDelay({ hidden: false, error: true });
       try {
         const response = await fetch(`/api/lineup/jobs?storeId=${storeId}`, {
           signal: controller.signal,
@@ -66,25 +82,38 @@ export function LineupLogo({
         const data = await response.json();
         if (!response.ok) throw new Error(data.error);
         if (cancelled) return;
-        setJobs(data.jobs.map((job: Job) => job.product?.image && (job.progress?.firstPublished || job.status === "completed")
-          ? {...job,image:job.product.image,imageKind:"mockup"} : job));
+        const nextJobs = data.jobs.map((job: Job) => job.product?.image && (job.progress?.firstPublished || job.status === "completed")
+          ? {...job,image:job.product.image,imageKind:"mockup"} : job);
+        setJobs(nextJobs);
         setLastChecked(new Date().toLocaleTimeString());
         setPollError(false);
         const count = data.jobs.map((j: Job) => `${j.generationId}:${j.progress?.firstPublished}:${j.progress?.readyColors}:${j.status}`).join("|");
         if (completed.current && count !== completed.current)
           router.refresh();
         completed.current = count;
+        delay = nextLineupPollDelay({ hidden: documentIsHidden(), jobs: nextJobs });
       } catch (e) {
         if (e instanceof Error && e.name !== "AbortError") setPollError(true);
+        delay = nextLineupPollDelay({ hidden: documentIsHidden(), error: true });
       } finally {
-        if (!cancelled) timer = setTimeout(load, 3000);
+        inFlight = false;
+        if (!cancelled) schedule(delay);
       }
     }
+    function onVisibility() {
+      if (documentIsHidden()) {
+        schedule(null);
+        return;
+      }
+      void load();
+    }
+    document.addEventListener("visibilitychange", onVisibility);
     void load();
     return () => {
       cancelled = true;
       controller.abort();
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [storeId, router, pollRevision]);
   async function upload(event: React.FormEvent<HTMLFormElement>) {
@@ -124,6 +153,7 @@ export function LineupLogo({
           j.id === id ? { ...j, status: "pending", error: null } : j,
         ),
       );
+      setPollRevision((n) => n + 1);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Retry failed");
     } finally {
@@ -185,7 +215,7 @@ export function LineupLogo({
             <progress className="w-full accent-primary" value={ready} max={active.length} aria-label="Products with first color ready" />
             <p className="text-sm">{finished} of {active.length} products have all colors ready.</p>
             <p className="text-sm text-muted-foreground">Approved first colors are prepared before remaining colors. Ready colors appear on your storefront automatically for enabled products. Draft additions still need to be enabled in Products. We’ll email you when the full lineup finishes.</p>
-            <p className="text-xs text-muted-foreground">{pollError ? "Progress updates are temporarily unavailable. Reconnecting automatically…" : `Updates automatically${lastChecked ? ` · Last checked ${lastChecked}` : ""}. You can leave this page; preparation continues in the background.`}</p>
+            <p className="text-xs text-muted-foreground">{pollError ? "Progress updates are temporarily unavailable. Reconnecting automatically…" : lineupGenerationActive(jobs) ? `Updates automatically${lastChecked ? ` · Last checked ${lastChecked}` : ""}. You can leave this page; preparation continues in the background.` : `Last checked${lastChecked ? ` ${lastChecked}` : ""}.`}</p>
           </div>;
         })()}
         <ul className="divide-y">

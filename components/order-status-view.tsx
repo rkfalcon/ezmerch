@@ -8,7 +8,7 @@ export function OrderStatusView({order}:{order:NonNullable<Awaited<ReturnType<ty
    <p className="text-sm">Updated {new Date(order.changedAt).toLocaleString('en-US',{timeZone:'America/New_York'})} ET</p>
    {order.syncUnavailable && <p className="text-sm">The latest update is temporarily unavailable. Showing the last confirmed status.</p>}
    {order.checkedAt && <p className="text-xs text-muted-foreground">Last checked {new Date(order.checkedAt).toLocaleString('en-US',{timeZone:'America/New_York'})} ET</p>}
-   <RefreshStatusButton/><p className="text-xs text-muted-foreground">Updates are checked regularly. This page refreshes automatically while open.</p>
+   <RefreshStatusButton active={!['delivered','canceled','refunded'].includes(order.status)}/><p className="text-xs text-muted-foreground">{['delivered','canceled','refunded'].includes(order.status)?'This order is complete. Refresh if you need the latest details.':'Updates are checked regularly. This page refreshes automatically while open.'}</p>
   </section>
   <section className="rounded-lg border p-5 space-y-4" aria-labelledby="shipping-heading">
    <h2 id="shipping-heading" className="text-lg font-semibold">Package tracking</h2>

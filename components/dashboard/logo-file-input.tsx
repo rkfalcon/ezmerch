@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import type { LogoQuality } from "@/lib/lineup/print-quality";
+import { documentIsHidden } from "@/lib/lineup/job-poll";
 type Preview = {
   id: string;
   status: string;
@@ -67,6 +68,8 @@ export function LogoFileInput({
     let timer: ReturnType<typeof setTimeout>;
     const started = Date.now();
     async function check() {
+      if (abort.signal.aborted) return;
+      if (documentIsHidden()) return;
       try {
         const r = await fetch(`/api/lineup/logo/enhance?id=${preparationId}`, {
           signal: abort.signal,
@@ -94,10 +97,20 @@ export function LogoFileInput({
         }
       }
     }
+    const onVisibility = () => {
+      if (abort.signal.aborted) return;
+      if (documentIsHidden()) {
+        clearTimeout(timer);
+        return;
+      }
+      void check();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     timer = setTimeout(check, 3000);
     return () => {
       abort.abort();
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [polling, preparationId]); // Only restart when the selected upload changes.
   function reset() {
