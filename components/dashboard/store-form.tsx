@@ -6,30 +6,29 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { updateStoreSettings } from "@/app/actions/store-settings";
 import { createStore, updateStore } from "@/app/actions/stores";
+import { LogoFileInput } from "./logo-file-input";
+import { LineupLogo } from "./lineup-logo";
 
-interface StoreFormProps {
+export interface StoreFormProps {
+  adminView?: boolean;
   store?: {
     id: string;
     name: string;
     slug: string;
+    website_url?: string | null;
     brand_colors: { primary: string; accent: string };
     shipping_policy: string;
     shipping_discount_cents: number | null;
-    claim_token: string | null;
+    show_on_homepage?: boolean;
+    claim_token?: string | null;
   };
 }
 
@@ -41,35 +40,66 @@ function slugify(text: string): string {
     .slice(0, 50);
 }
 
-export function StoreForm({ store }: StoreFormProps) {
+export function StoreForm({ store, adminView = true }: StoreFormProps) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
   const [pending, setPending] = useState(false);
   const [name, setName] = useState(store?.name ?? "");
   const [slug, setSlug] = useState(store?.slug ?? "");
-  const [shippingPolicy, setShippingPolicy] = useState(
-    store?.shipping_policy ?? "passthrough"
-  );
+  const [logoReady, setLogoReady] = useState(false);
+  const [createdStoreId, setCreatedStoreId] = useState<string | null>(null);
 
   const isEditing = !!store;
 
   async function handleSubmit(formData: FormData) {
     setPending(true);
     setError(null);
+    setSuccess(false);
 
-    formData.set("shippingPolicy", shippingPolicy);
+    formData.set("shippingPolicy", "passthrough");
+    formData.set("shippingDiscountCents", "0");
 
-    const result = isEditing
-      ? await updateStore(store.id, formData)
-      : await createStore(formData);
+    try {
+      const result = !adminView
+        ? await updateStoreSettings(formData)
+        : isEditing
+        ? await updateStore(store.id, formData)
+        : await createStore(formData);
 
-    if ("error" in result && result.error) {
-      setError(result.error);
+      if ("error" in result && result.error) {
+        setError(result.error);
+        setPending(false);
+      } else if (!adminView) {
+        setSuccess(true);
+        setPending(false);
+        router.refresh();
+      } else {
+        if (!isEditing && "data" in result && result.data) {
+          const id = result.data.id;
+          setCreatedStoreId(id);
+          formData.set("storeId", id);
+          const response = await fetch("/api/lineup/logo", { method: "POST", body: formData });
+          const upload = await response.json();
+          if (!response.ok) throw new Error(upload.error || "Could not save the logo. Upload it below to finish setup.");
+          router.push(`/dashboard/admin/stores/${id}?tab=products`);
+          return;
+        }
+        router.push("/dashboard/admin/stores");
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not finish store setup. Please try again.");
+    } finally {
       setPending(false);
-    } else {
-      router.push("/dashboard/admin/stores");
     }
   }
+
+  if (createdStoreId) return <div className="space-y-4">
+    <p role="status">{pending ? "Your store is created. Saving your logo and starting product preparation…" : "Your store is saved. Continue with its logo and products below."}</p>
+    {error && <p role="alert" className="text-destructive">{error}</p>}
+    {!pending && <LineupLogo adminView storeId={createdStoreId} logoUrl={null} />}
+    <Button variant="outline" onClick={() => router.push(`/dashboard/admin/stores/${createdStoreId}?tab=products`)}>View store setup</Button>
+  </div>;
 
   return (
     <form action={handleSubmit} className="space-y-6 max-w-2xl">
@@ -79,12 +109,27 @@ export function StoreForm({ store }: StoreFormProps) {
         </div>
       )}
 
+      {success && <p role="status" className="text-sm text-green-700">Settings saved successfully!</p>}
+
+      {adminView && !isEditing && <Card>
+        <CardHeader><CardTitle>Store logo & initial products</CardTitle>
+          <CardDescription>Upload and review the logo, just as a store owner would. We’ll automatically create the initial product lineup and show its progress after you create the store.</CardDescription></CardHeader>
+        <CardContent><LogoFileInput disabled={pending} onReady={setLogoReady} /></CardContent>
+      </Card>}
+
       <Card>
         <CardHeader>
           <CardTitle>Store Details</CardTitle>
           <CardDescription>Basic information about the store</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {adminView && <div className="space-y-2">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" name="showOnHomepage" defaultChecked={store?.show_on_homepage ?? true} />
+              <span>Show on homepage</span>
+            </label>
+            <p className="text-sm text-muted-foreground">Include this store in Browse Stores when it has products available for sale. Turning this off keeps the direct store link accessible.</p>
+          </div>}
           <div className="space-y-2">
             <Label htmlFor="name">Store Name</Label>
             <Input
@@ -100,12 +145,32 @@ export function StoreForm({ store }: StoreFormProps) {
             />
           </div>
 
-          {!isEditing && (
+          <div className="space-y-2">
+            <Label htmlFor="websiteUrl">Header logo/name link</Label>
+            <Input
+              id="websiteUrl"
+              name="websiteUrl"
+              type="text"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              defaultValue={store?.website_url ?? ""}
+              placeholder="https://yourwebsite.com"
+              maxLength={2000}
+              aria-describedby="websiteUrl-help"
+            />
+            <p id="websiteUrl-help" className="text-sm text-muted-foreground">
+              Where customers go when they click your logo or store name in the header. Opens in a new tab.
+              Leave blank to link back to your VeryMerch storefront.
+            </p>
+          </div>
+
+          {adminView && !isEditing && (
             <div className="space-y-2">
               <Label htmlFor="slug">URL Slug</Label>
               <div className="flex items-center gap-2">
                 <span className="text-sm text-muted-foreground">
-                  ezmerch.store/
+                  verymerch.com/
                 </span>
                 <Input
                   id="slug"
@@ -175,66 +240,27 @@ export function StoreForm({ store }: StoreFormProps) {
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Shipping</CardTitle>
-          <CardDescription>
-            How shipping costs are handled for this store
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label>Shipping Policy</Label>
-            <Select value={shippingPolicy} onValueChange={(v) => { if (v) setShippingPolicy(v); }}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="passthrough">
-                  Pass through at cost
-                </SelectItem>
-                <SelectItem value="free">Free shipping (store covers)</SelectItem>
-                <SelectItem value="flat_discount">
-                  Flat discount on shipping
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {shippingPolicy === "flat_discount" && (
-            <div className="space-y-2">
-              <Label htmlFor="shippingDiscountCents">
-                Shipping Discount (cents)
-              </Label>
-              <Input
-                id="shippingDiscountCents"
-                name="shippingDiscountCents"
-                type="number"
-                min="0"
-                defaultValue={store?.shipping_discount_cents ?? ""}
-                placeholder="500 = $5.00 discount"
-              />
-            </div>
-          )}
-        </CardContent>
+        <CardHeader><CardTitle>Shipping</CardTitle></CardHeader>
+        <CardContent>Customers pay the full shipping cost at checkout. Shipping is separate from the 70/30 merchandise profit split.</CardContent>
       </Card>
 
       <div className="flex gap-3">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || (adminView && !isEditing && !logoReady)}>
           {pending
             ? isEditing
               ? "Saving..."
               : "Creating..."
             : isEditing
               ? "Save Changes"
-              : "Create Store"}
+              : "Create Store & Generate Products"}
         </Button>
-        <Button
+        {adminView && <Button
           type="button"
           variant="outline"
           onClick={() => router.push("/dashboard/admin/stores")}
         >
           Cancel
-        </Button>
+        </Button>}
       </div>
     </form>
   );

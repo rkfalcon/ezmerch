@@ -7,7 +7,7 @@ import { advanceJob } from "../lib/lineup/worker";
 import { PrintfulClient } from "../lib/lineup/printful";
 import type { GenerationJob } from "../lib/lineup/types";
 
-test("generation publishes the first color and all its sizes before remaining mockups finish", async () => {
+for (const artworkReview of [false, true]) test(`generation publishes ready colors with admin artwork review=${artworkReview}`, async () => {
   const sql = new PGlite();
   const assets = new Map<string, Buffer>();
   const nativeFetch = globalThis.fetch;
@@ -34,6 +34,12 @@ test("generation publishes the first color and all its sizes before remaining mo
     await sql.exec(
       readFileSync(
         "supabase/migrations/20260917192022_progressive_lineup_publication.sql",
+        "utf8",
+      ),
+    );
+    await sql.exec(
+      readFileSync(
+        "supabase/migrations/20260917212638_patch_lineup_progress.sql",
         "utf8",
       ),
     );
@@ -94,6 +100,21 @@ test("generation publishes the first color and all its sizes before remaining mo
         },
       }),
       rpc: async (name: string, args: Record<string, unknown>) => {
+        if (name === "save_lineup_step") {
+          const r = await sql.query<{ id: string }>(
+            "select save_lineup_step($1,$2,$3::jsonb,$4::jsonb,$5::text[],$6) id",
+            [
+              args.p_job,
+              args.p_lease,
+              JSON.stringify(args.p_patch),
+              JSON.stringify(args.p_batches),
+              args.p_remove,
+              args.p_delay_ms,
+            ],
+          );
+          return { data: r.rows[0].id, error: null };
+        }
+
         if (name === "reserve_lineup_mockup_slot")
           return { data: 0, error: null };
         try {
@@ -115,6 +136,7 @@ test("generation publishes the first color and all its sizes before remaining mo
     } as unknown as Parameters<typeof advanceJob>[0];
     const client = new PrintfulClient(async (url, init) => {
       const path = new URL(String(url)).pathname;
+      if (path.startsWith("/products/variant/")) return Response.json({result:{variant:{product_id:71}}});
       if (path === "/products/71")
         return Response.json({
           result: {
@@ -229,6 +251,10 @@ test("generation publishes the first color and all its sizes before remaining mo
         await sql.query<GenerationJob>("select * from claim_lineup_job()")
       ).rows[0];
       if (!job) break;
+      if (artworkReview && !job.state.printQuality) job.state.printQuality = {
+        status: "review", message: "Artwork service unavailable; admin follow-up needed",
+        areas: [{id:1,widthInches:1,heightInches:1,sourceDpi:200,outputDpi:200,requiredDpi:150}],
+      };
       await advanceJob(db, client, job);
     }
     const products = await sql.query<{
